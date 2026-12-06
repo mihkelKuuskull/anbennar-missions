@@ -1,0 +1,47 @@
+name: Build
+
+# Every push builds the exe (downloadable from the run's "Artifacts").
+# Pushing a version tag like v1.0.0 also publishes it on the Releases page.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build exe
+        working-directory: src-tauri
+        run: cargo build --release --locked
+
+      - name: Name the exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item src-tauri/target/release/eu4-mission-viewer.exe "dist/EU4-Mission-Tree-Viewer.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EU4-Mission-Tree-Viewer
+          path: dist/EU4-Mission-Tree-Viewer.exe
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/EU4-Mission-Tree-Viewer.exe
+          generate_release_notes: true

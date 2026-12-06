@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EU4 Mission Tree Viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">EU4 Mission Tree Viewer</div>
+  <div class="folders">
+    <button id="btnMod" title="The mod's root folder (the one containing missions/, localisation/ …)">Mod folder…</button>
+    <span id="modName" class="foldername">none</span>
+    <button id="btnVanilla" title="Your Europa Universalis IV install folder, used for vanilla text, icons and scripted effects">EU4 folder…</button>
+    <span id="vanillaName" class="foldername">none</span>
+    <button id="btnLoad" class="primary" disabled>Load</button>
+    <button id="btnReopen" hidden>Reopen last folders</button>
+  </div>
+  <div class="opts">
+    <label title="Show hidden_effect, hidden_trigger and the real conditions behind custom tooltips"><input type="checkbox" id="optHidden"> Show hidden</label>
+    <label title="Show the original script next to the English text in the details panel"><input type="checkbox" id="optRaw"> Show script</label>
+    <label title="Mark which lines come from scripted triggers/effects"><input type="checkbox" id="optScripted"> Mark scripted</label>
+    <label title="Zoom"><input type="range" id="zoom" min="40" max="140" value="100" step="5"></label>
+    <button id="btnExport" disabled title="Save the current tree as a PNG image">Export PNG</button>
+  </div>
+  <div id="status"></div>
+</header>
+
+<main id="layout">
+  <aside id="sidebar">
+    <div class="tabs">
+      <button data-tab="files" class="active">Files</button>
+      <button data-tab="countries">Countries</button>
+    </div>
+    <input id="search" type="search" placeholder="Search files, countries, missions…" autocomplete="off">
+    <div id="list"></div>
+  </aside>
+
+  <section id="main">
+    <div id="treeHeader"></div>
+    <div id="treeScroll">
+      <div id="welcome">
+        <h1>EU4 Mission Tree Viewer</h1>
+        <ol>
+          <li>Click <b>Mod folder…</b> and pick the mod's root folder (e.g. <code>Anbennar</code>). Optional if you only want vanilla missions.</li>
+          <li>Click <b>EU4 folder…</b> and pick your game install (e.g. <code>Steam/steamapps/common/Europa Universalis IV</code>). This provides vanilla text, icons and modifiers. The desktop app usually finds it by itself.</li>
+          <li>Click <b>Load</b>. Then pick a mission file or a country on the left.</li>
+        </ol>
+        <p>Hover a mission to read its requirements and rewards in plain English. Click it to pin the details on the right. Folders are remembered for next time.</p>
+        <p id="welcomeFile" class="warn">Browsers refuse to open folders inside <code>Program Files</code> (where Steam installs EU4).
+          Use the desktop app (<b>EU4 Mission Tree Viewer.exe</b>) instead: it has no such limit and finds EU4 by itself.</p>
+      </div>
+      <div id="tree" hidden>
+        <svg id="arrows"></svg>
+        <div id="cells"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside id="details" hidden>
+    <button id="closeDetails" title="Close">×</button>
+    <div id="detailsBody"></div>
+  </aside>
+</main>
+
+<div id="tooltip" hidden></div>
+<input type="file" id="dirInput" webkitdirectory multiple hidden>
+
+<script src="js/parser.js"></script>
+<script src="js/images.js"></script>
+<script src="js/fs.js"></script>
+<script src="js/loc.js"></script>
+<script src="js/data.js"></script>
+<script src="js/describe.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

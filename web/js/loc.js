@@ -1,0 +1,151 @@
+// Localisation: loading English .yml files and turning EU4 formatted text into HTML.
+'use strict';
+
+const Loc = (() => {
+  const map = new Map();       // key -> text
+  const lower = new Map();     // lowercase key -> key (for case-insensitive lookups)
+  let colors = {
+    Y: '#ffd24a', G: '#4fd14f', R: '#ff5252', B: '#6ea8ff', W: '#ffffff', T: '#e6dcc4', O: '#ff9f3a',
+    l: '#b9b9b9', g: '#9a9a9a', b: '#202020', P: '#c88cff', M: '#ff80c0', J: '#ffb070', C: '#5fd7ff',
+    K: '#d0a060', V: '#b07cff', E: '#4fd1c5', L: '#d4b483', S: '#ff7070', U: '#9ecbff', '0': '#ffffff'
+  };
+
+  function setColors(c) { colors = Object.assign({}, colors, c); }
+
+  // priority: lower number = stronger. Only set if not already set by a stronger source.
+  const prio = new Map();
+  function addFile(text, priority) {
+    let i = 0;
+    const n = text.length;
+    let first = true;
+    while (i < n) {
+      let j = text.indexOf('\n', i);
+      if (j < 0) j = n;
+      let line = text.slice(i, j);
+      i = j + 1;
+      if (first) { first = false; if (line.charCodeAt(0) === 0xfeff) line = line.slice(1); }
+      const c = line.indexOf(':');
+      if (c <= 0) continue;
+      const key = line.slice(0, c).trim();
+      if (!key || key[0] === '#' || key.startsWith('l_')) continue;
+      const q1 = line.indexOf('"', c);
+      if (q1 < 0) continue;
+      const q2 = line.lastIndexOf('"');
+      if (q2 <= q1) continue;
+      const val = line.slice(q1 + 1, q2);
+      const p = prio.get(key);
+      if (p !== undefined && p <= priority) continue;
+      map.set(key, val);
+      prio.set(key, priority);
+      lower.set(key.toLowerCase(), key);
+    }
+  }
+
+  function has(key) { return key != null && map.has(key); }
+  function raw(key) {
+    if (key == null) return undefined;
+    if (map.has(key)) return map.get(key);
+    const k = lower.get(String(key).toLowerCase());
+    return k !== undefined ? map.get(k) : undefined;
+  }
+
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  // Friendly names for common dynamic text commands in [ ] brackets
+  const DYN = {
+    'root.getname': 'our country', 'root.getadjective': 'our', 'root.getusableadjective': 'our',
+    'root.capital.getname': 'our capital', 'root.monarch.getname': 'our ruler', 'root.monarch.gettitle': 'our ruler',
+    'root.getrulertitle': 'Ruler', 'root.heir.getname': 'our heir', 'root.gettitle': 'our country',
+    'root.religion.getname': 'our religion', 'root.culture.getname': 'our culture',
+    'root.owner.getname': 'the owner', 'this.getname': 'this', 'prev.getname': 'the previous scope',
+    'from.getname': 'the other country', 'getname': 'this', 'root.monarch.getherhis': 'their',
+    'root.monarch.getsheheheshe': 'they', 'root.monarch.getherhim': 'them'
+  };
+
+  function dynText(expr) {
+    const k = expr.trim().toLowerCase();
+    if (DYN[k]) return DYN[k];
+    // Root.GetName style chains -> readable
+    const parts = expr.split('.');
+    const last = parts.pop().replace(/^Get/, '');
+    const scope = parts.join(' ').replace(/Root/i, 'our').replace(/From/i, 'the other');
+    return (scope ? scope + ' ' : '') + last.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  }
+
+  // Convert EU4-formatted text to HTML.
+  // opts.icon(name) -> html for £name£ icons; opts.depth internal recursion guard
+  function format(text, opts = {}) {
+    if (text == null) return '';
+    const depth = opts.depth || 0;
+    let s = String(text);
+    let out = '';
+    let open = 0;
+    let i = 0;
+    const n = s.length;
+    while (i < n) {
+      const ch = s[i];
+      if (ch === '§') {
+        const code = s[i + 1];
+        i += 2;
+        if (code === '!') { if (open > 0) { out += '</span>'; open--; } continue; }
+        const col = colors[code];
+        if (col) { out += `<span style="color:${col}">`; open++; }
+        continue;
+      }
+      if (ch === '\\' && s[i + 1] === 'n') { out += '<br>'; i += 2; continue; }
+      if (ch === '\n') { out += '<br>'; i++; continue; }
+      if (ch === '$') {
+        const j = s.indexOf('$', i + 1);
+        if (j > i + 1 && j - i < 80) {
+          const inner = s.slice(i + 1, j);
+          const [key, fmt] = inner.split('|');
+          i = j + 1;
+          let rep = depth < 6 ? raw(key) : undefined;
+          let html = rep !== undefined ? format(rep, { ...opts, depth: depth + 1 })
+            : (opts.vars && opts.vars[key] !== undefined ? esc(opts.vars[key]) : `<span class="var">${esc(key)}</span>`);
+          const colMatch = fmt && fmt.match(/[A-Za-z]/);
+          if (colMatch && colors[colMatch[0]]) html = `<span style="color:${colors[colMatch[0]]}">${html}</span>`;
+          out += html;
+          continue;
+        }
+      }
+      if (ch === '[') {
+        const j = s.indexOf(']', i + 1);
+        if (j > i && j - i < 120) {
+          const expr = s.slice(i + 1, j);
+          i = j + 1;
+          out += `<span class="dyn" title="[${esc(expr)}]">${esc(dynText(expr))}</span>`;
+          continue;
+        }
+      }
+      if (ch === '£' || ch === '¤') {
+        const j = s.indexOf(ch, i + 1);
+        if (j > i && j - i < 60) {
+          const name = s.slice(i + 1, j);
+          i = j + 1;
+          out += opts.icon ? opts.icon(name) : `<span class="ticon">${esc(name)}</span>`;
+          continue;
+        }
+      }
+      out += esc(ch);
+      i++;
+    }
+    while (open-- > 0) out += '</span>';
+    return out;
+  }
+
+  // Plain-text version (for search / names)
+  function plain(text) {
+    if (text == null) return '';
+    return String(text)
+      .replace(/§[^!]?|§!/g, '')
+      .replace(/\$([^$|]+)(\|[^$]*)?\$/g, (m, k) => { const r = raw(k); return r !== undefined ? plain(r) : k; })
+      .replace(/\[([^\]]+)\]/g, (m, e) => dynText(e))
+      .replace(/[£¤][^£¤]*[£¤]/g, '')
+      .replace(/\\n/g, ' ');
+  }
+
+  function clear() { map.clear(); lower.clear(); prio.clear(); }
+
+  return { addFile, has, raw, format, plain, esc, setColors, clear, get size() { return map.size; } };
+})();

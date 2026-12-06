@@ -1,0 +1,29 @@
+[package]
+name = "eu4-mission-viewer"
+version = "1.0.0"
+description = "EU4 Mission Tree Viewer"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+rfd = "0.15"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+# Embeds ../web into the exe, so a plain `cargo build --release` gives the finished app
+# (no separate Tauri CLI needed).
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

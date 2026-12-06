@@ -1,0 +1,6 @@
+# Rust / Tauri build output
+src-tauri/target/
+src-tauri/gen/
+
+# Local launcher settings (contains your own folder paths)
+settings.json

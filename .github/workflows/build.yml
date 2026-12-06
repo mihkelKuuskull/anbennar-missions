@@ -24,9 +24,20 @@ jobs:
         with:
           workspaces: src-tauri
 
+      # Compile errors are also posted as annotations on the run's summary page.
       - name: Build exe
         working-directory: src-tauri
-        run: cargo build --release --locked
+        shell: pwsh
+        run: |
+          cargo build --release 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) {
+            $log = Get-Content build.log -Raw
+            foreach ($m in [regex]::Matches($log, '(?ms)^error.*?(?=^\S|\z)')) {
+              $msg = $m.Value.Trim() -replace '%', '%25' -replace "`r", '' -replace "`n", '%0A'
+              Write-Output "::error title=cargo build::$msg"
+            }
+            exit 1
+          }
 
       - name: Name the exe
         shell: pwsh

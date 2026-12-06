@@ -16,53 +16,32 @@
   // ---------- status ----------
   const status = t => { $('#status').textContent = t; };
 
-  // ---------- folder picking ----------
-  // ---- desktop app (Tauri): folder paths are remembered in localStorage ----
-  const isApp = !!(window.__TAURI__ && window.__TAURI__.core);
-  const appPaths = () => JSON.parse(localStorage.getItem('emv-paths') || '{}');
-  function setAppFolder(kind, path) {
-    setFolder(kind, path ? new TauriFS(path) : null);
-    (kind === 'mod' ? $('#modName') : $('#vanillaName')).title = path || '';
-    const p = appPaths(); p[kind] = path || ''; localStorage.setItem('emv-paths', JSON.stringify(p));
-  }
-  async function pick(kind) {
-    if (isApp) {
-      const cur = appPaths()[kind];
-      const title = kind === 'mod' ? 'Pick the mod folder (contains missions and localisation)' : 'Pick your Europa Universalis IV install folder';
-      const path = await TauriFS.invoke('pick_folder', { title, start: cur || null });
-      if (path) { setAppFolder(kind, path); load(); }
-      return;
-    }
-    if (window.showDirectoryPicker) {
-      try {
-        const h = await window.showDirectoryPicker({ id: 'emv-' + kind, mode: 'read' });
-        setFolder(kind, new HandleFS(h));
-        HandleStore.set(kind, h).catch(() => {});
-      } catch (e) { if (e.name !== 'AbortError') alert(e.message); }
-    } else {
-      const inp = $('#dirInput');
-      inp.onchange = () => { if (inp.files.length) setFolder(kind, new FileListFS([...inp.files])); inp.value = ''; };
-      inp.click();
-    }
-  }
-  function setFolder(kind, fs) {
+  // ---------- folders (paths are remembered in localStorage) ----------
+  const savedPaths = () => JSON.parse(localStorage.getItem('emv-paths') || '{}');
+  function setFolder(kind, path) {
+    const fs = path ? new AppFS(path) : null;
     if (kind === 'mod') state.modFS = fs; else state.vanillaFS = fs;
     const el = kind === 'mod' ? $('#modName') : $('#vanillaName');
     el.textContent = fs ? fs.name : 'none';
+    el.title = path || '';
     el.classList.toggle('set', !!fs);
     $('#btnLoad').disabled = !(state.modFS || state.vanillaFS);
+    const p = savedPaths(); p[kind] = path || ''; localStorage.setItem('emv-paths', JSON.stringify(p));
   }
-  async function reopen() {
+  async function pick(kind) {
+    const title = kind === 'mod' ? 'Pick the mod folder (contains missions and localisation)' : 'Pick your Europa Universalis IV install folder';
+    const path = await AppFS.invoke('pick_folder', { title, start: savedPaths()[kind] || null });
+    if (path) { setFolder(kind, path); load(); }
+  }
+  async function restoreFolders() {
+    const p = savedPaths();
     for (const kind of ['mod', 'vanilla']) {
-      const h = await HandleStore.get(kind).catch(() => null);
-      if (!h) continue;
-      try {
-        let p = await h.queryPermission({ mode: 'read' });
-        if (p !== 'granted') p = await h.requestPermission({ mode: 'read' });
-        if (p === 'granted') setFolder(kind, new HandleFS(h));
-      } catch (e) { console.warn(e); }
+      if (p[kind] && await AppFS.invoke('folder_exists', { path: p[kind] })) setFolder(kind, p[kind]);
     }
-    $('#btnReopen').hidden = true;
+    if (!state.vanillaFS) {
+      const eu4 = await AppFS.invoke('detect_eu4').catch(() => null);
+      if (eu4) setFolder('vanilla', eu4);
+    }
     if (state.modFS || state.vanillaFS) load();
   }
 
@@ -533,7 +512,6 @@
   $('#btnMod').onclick = () => pick('mod');
   $('#btnVanilla').onclick = () => pick('vanilla');
   $('#btnLoad').onclick = load;
-  $('#btnReopen').onclick = reopen;
   $('#btnExport').onclick = exportPNG;
   $('#zoom').oninput = applyZoom;
   let searchTimer;
@@ -557,38 +535,9 @@
     if (e.key === '/' && document.activeElement !== $('#search')) { e.preventDefault(); $('#search').focus(); }
   });
 
-  // remembered folders
-  (async () => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('mod') || params.get('vanilla')) { // dev/testing: load over http
-      if (params.get('mod')) setFolder('mod', new HttpFS(params.get('mod'), 'mod (http)'));
-      if (params.get('vanilla')) setFolder('vanilla', new HttpFS(params.get('vanilla'), 'vanilla (http)'));
-      load();
-      return;
-    }
-    // desktop app: restore remembered folders, find EU4 through Steam, then load
-    if (isApp) {
-      $('#welcomeFile').hidden = true;
-      $('#btnLoad').title = 'Reload the data (e.g. after editing the mod)';
-      const p = appPaths();
-      for (const kind of ['mod', 'vanilla']) {
-        if (p[kind] && await TauriFS.invoke('folder_exists', { path: p[kind] })) setAppFolder(kind, p[kind]);
-      }
-      if (!state.vanillaFS) {
-        const eu4 = await TauriFS.invoke('detect_eu4').catch(() => null);
-        if (eu4) setAppFolder('vanilla', eu4);
-      }
-      if (state.modFS || state.vanillaFS) load();
-      return;
-    }
-    if (!window.showDirectoryPicker) return;
-    const a = await HandleStore.get('mod').catch(() => null), b = await HandleStore.get('vanilla').catch(() => null);
-    if (a || b) {
-      $('#btnReopen').hidden = false;
-      $('#btnReopen').textContent = `Reopen ${[a && a.name, b && b.name].filter(Boolean).join(' + ')}`;
-    }
-  })();
+  // start: restore remembered folders, find EU4 through Steam, then load
   renderList();
+  restoreFolders();
 
   window.EMV = { state, Data, Describe, select, showFile, showCountry };
 })();

@@ -14,8 +14,7 @@
     <span id="modName" class="foldername">none</span>
     <button id="btnVanilla" title="Your Europa Universalis IV install folder, used for vanilla text, icons and scripted effects">EU4 folder…</button>
     <span id="vanillaName" class="foldername">none</span>
-    <button id="btnLoad" class="primary" disabled>Load</button>
-    <button id="btnReopen" hidden>Reopen last folders</button>
+    <button id="btnLoad" disabled title="Read the folders again (e.g. after editing the mod)">Reload</button>
   </div>
   <div class="opts">
     <label title="Show hidden_effect, hidden_trigger and the real conditions behind custom tooltips"><input type="checkbox" id="optHidden"> Show hidden</label>
@@ -43,13 +42,11 @@
       <div id="welcome">
         <h1>EU4 Mission Tree Viewer</h1>
         <ol>
-          <li>Click <b>Mod folder…</b> and pick the mod's root folder (e.g. <code>Anbennar</code>). Optional if you only want vanilla missions.</li>
-          <li>Click <b>EU4 folder…</b> and pick your game install (e.g. <code>Steam/steamapps/common/Europa Universalis IV</code>). This provides vanilla text, icons and modifiers. The desktop app usually finds it by itself.</li>
-          <li>Click <b>Load</b>. Then pick a mission file or a country on the left.</li>
+          <li>Click <b>Mod folder…</b> and pick the mod's root folder (e.g. <code>Anbennar</code>). Skip this if you only want vanilla missions.</li>
+          <li>EU4 is found automatically through Steam. If not, click <b>EU4 folder…</b> and pick your game install (e.g. <code>Steam/steamapps/common/Europa Universalis IV</code>).</li>
+          <li>Pick a mission file or a country on the left.</li>
         </ol>
         <p>Hover a mission to read its requirements and rewards in plain English. Click it to pin the details on the right. Folders are remembered for next time.</p>
-        <p id="welcomeFile" class="warn">Browsers refuse to open folders inside <code>Program Files</code> (where Steam installs EU4).
-          Use the desktop app (<b>EU4 Mission Tree Viewer.exe</b>) instead: it has no such limit and finds EU4 by itself.</p>
       </div>
       <div id="tree" hidden>
         <svg id="arrows"></svg>
@@ -65,7 +62,6 @@
 </main>
 
 <div id="tooltip" hidden></div>
-<input type="file" id="dirInput" webkitdirectory multiple hidden>
 
 <script src="js/parser.js"></script>
 <script src="js/images.js"></script>

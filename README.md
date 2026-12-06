@@ -29,11 +29,6 @@ highlight what it needs (gold) and what it unlocks (green), and jump between lin
 - Options: show hidden effects, show the original script, mark scripted lines. Export the tree as PNG.
 - Respects the mod's `replace_path` (e.g. Anbennar replaces vanilla missions and events).
 
-## Without the exe
-The viewer is plain HTML/JS in `web/`. Double-click **`Start Viewer.bat`** to run it in your browser:
-it serves `web/` and your mod/EU4 folders on `localhost` only (browsers refuse to open folders under `Program Files`
-by themselves). Folder choices are saved in `settings.json`.
-
 ## Making a release
 The exe is built on GitHub (`.github/workflows/build.yml`), so nothing needs to compile on your PC.
 - Every push to `main` builds the exe; download it from the run's **Artifacts** to test.
@@ -45,9 +40,12 @@ The exe is built on GitHub (`.github/workflows/build.yml`), so nothing needs to 
   The workflow attaches `EU4-Mission-Tree-Viewer.exe` to a new release.
 
 ## Code
+It's a [Tauri](https://tauri.app) app: a small Rust program (`src-tauri/`) that shows the screen in `web/` (HTML/JS)
+in a window and gives it access to the folders you pick.
 - `web/js/parser.js`: Paradox script parser
 - `web/js/describe.js`: script → English
 - `web/js/data.js`: loads missions, localisation, sprites, scripted triggers/effects, modifiers, events
 - `web/js/images.js`: DDS/TGA decoding
 - `web/js/app.js`: UI
+- `web/js/fs.js`: asks the Rust side to list and read files
 - `src-tauri/src/main.rs`: desktop shell (file access, folder dialog, finding EU4 through Steam)

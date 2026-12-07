@@ -8,9 +8,8 @@
 
   const state = {
     modFS: null, vanillaFS: null, loaded: false,
-    tab: 'files', view: null, // { type: 'file'|'country', key }
-    tagFilter: '', selected: null, cells: new Map(), seriesShown: [],
-    opts: JSON.parse(localStorage.getItem('emv-opts') || '{}'),
+    view: null, // { type: 'country', key: tag }
+    selected: null, cells: new Map(), seriesShown: [],
   };
 
   // ---------- status ----------
@@ -51,15 +50,13 @@
     try {
       await Data.load(state.modFS, state.vanillaFS, status);
       state.loaded = true;
-      $('#btnExport').disabled = false;
       const n = Data.missionFiles.reduce((a, f) => a + f.series.reduce((b, s) => b + s.missions.length, 0), 0);
       status(`${Data.missionFiles.length} mission files, ${n} missions, ${Loc.size.toLocaleString()} text keys · ${(Data.loadTime / 1000).toFixed(1)}s`);
       buildCountryIndex();
       renderList();
       const last = JSON.parse(localStorage.getItem('emv-view') || 'null');
       if (last) {
-        if (last.type === 'file') { const f = Data.missionFiles.find(x => x.path === last.key); if (f) showFile(f); }
-        else if (last.type === 'country' && countryIndex.has(last.key)) showCountry(last.key);
+        if (last.type === 'country' && countryIndex.has(last.key)) showCountry(last.key);
       }
     } catch (e) {
       console.error(e);
@@ -79,119 +76,59 @@
   }
   const countryName = t => Loc.plain(Loc.raw(t) || t);
   const missionTitle = m => Loc.plain(Loc.raw(m.name + '_title') || Describe.humanize(m.name));
-  const fileMissionCount = f => f.series.reduce((a, s) => a + s.missions.length, 0);
 
   function renderList() {
     const q = $('#search').value.trim().toLowerCase();
     const list = $('#list');
-    let html = '';
-    if (!state.loaded) { list.innerHTML = '<div class="listhead">Load a folder first</div>'; return; }
-    if (state.tab === 'files') {
-      const files = Data.missionFiles.filter(f => !q || f.name.toLowerCase().includes(q) || f.series.some(s => s.name.toLowerCase().includes(q) || s.potentialTags.some(t => t.toLowerCase() === q || countryName(t).toLowerCase().includes(q))));
-      html += `<div class="listhead">Mission files (${files.length})</div>`;
-      for (const f of files) {
-        const tags = [...new Set(f.series.flatMap(s => s.potentialTags))].slice(0, 4).map(countryName).join(', ');
-        html += `<div class="item${state.view && state.view.type === 'file' && state.view.key === f.path ? ' active' : ''}" data-file="${esc(f.path)}">
-          <span class="n" title="${esc(f.path)}">${esc(f.name)}${f.error ? ' <span class="err">⚠</span>' : ''}<span class="sub">${esc(tags || (f.series.some(s => s.generic) ? 'generic' : ''))}</span></span>
-          <span class="c">${fileMissionCount(f)}</span></div>`;
-      }
-    } else {
-      const tags = [...countryIndex.keys()].map(t => ({ t, n: countryName(t) }))
-        .filter(x => !q || x.t.toLowerCase().includes(q) || x.n.toLowerCase().includes(q))
-        .sort((a, b) => a.n.localeCompare(b.n));
-      html += `<div class="listhead">Countries with missions (${tags.length})</div>`;
-      for (const { t, n } of tags) {
-        const c = countryIndex.get(t).reduce((a, s) => a + s.missions.length, 0);
-        html += `<div class="item${state.view && state.view.type === 'country' && state.view.key === t ? ' active' : ''}" data-tag="${esc(t)}">
-          <span class="n">${esc(n)} <span class="dim">${esc(t)}</span></span><span class="c">${c}</span></div>`;
-      }
-    }
-    // mission search results across everything
-    if (q.length >= 3) {
-      const hits = [];
-      for (const m of Data.missionIndex.values()) {
-        if (m.name.toLowerCase().includes(q) || missionTitle(m).toLowerCase().includes(q)) hits.push(m);
-        if (hits.length >= 60) break;
-      }
-      if (hits.length) {
-        html += `<div class="listhead">Missions (${hits.length}${hits.length >= 60 ? '+' : ''})</div>`;
-        for (const m of hits) html += `<div class="item" data-mission="${esc(m.name)}"><span class="n">${esc(missionTitle(m))}<span class="sub">${esc(m.series.file.name)} › ${esc(m.series.name)}</span></span></div>`;
-      }
+    if (!state.loaded) { list.innerHTML = '<div class="listhead">Pick a mod folder first</div>'; return; }
+    const tags = [...countryIndex.keys()].map(t => ({ t, n: countryName(t) }))
+      .filter(x => !q || x.t.toLowerCase().includes(q) || x.n.toLowerCase().includes(q))
+      .sort((a, b) => a.n.localeCompare(b.n));
+    let html = `<div class="listhead">Countries with missions (${tags.length})</div>`;
+    for (const { t, n } of tags) {
+      const c = countryIndex.get(t).reduce((a, s) => a + s.missions.length, 0);
+      html += `<div class="item${state.view && state.view.key === t ? ' active' : ''}" data-tag="${esc(t)}">
+        <span class="n">${esc(n)} <span class="dim">${esc(t)}</span></span><span class="c">${c}</span></div>`;
     }
     list.innerHTML = html;
   }
 
   $('#list').addEventListener('click', e => {
     const it = e.target.closest('.item');
-    if (!it) return;
-    if (it.dataset.file) showFile(Data.missionFiles.find(f => f.path === it.dataset.file));
-    else if (it.dataset.tag) showCountry(it.dataset.tag);
-    else if (it.dataset.mission) jumpToMission(it.dataset.mission);
+    if (it && it.dataset.tag) showCountry(it.dataset.tag);
   });
 
   // ---------- views ----------
-  function showFile(f) {
-    state.view = { type: 'file', key: f.path };
-    state.tagFilter = '';
-    localStorage.setItem('emv-view', JSON.stringify(state.view));
-    renderList();
-    renderView();
-  }
   function showCountry(tag) {
     state.view = { type: 'country', key: tag };
     localStorage.setItem('emv-view', JSON.stringify(state.view));
     renderList();
     renderView();
   }
+  // Follow a link to a mission: switch to a country whose tree contains it
   function jumpToMission(name) {
-    const m = Data.missionIndex.get(name);
-    if (!m) return;
-    const f = m.series.file;
-    if (!(state.view && state.view.type === 'file' && state.view.key === f.path) && !state.cells.has(name)) {
-      state.view = { type: 'file', key: f.path };
-      state.tagFilter = '';
-      renderList();
-      renderView();
+    if (!state.cells.has(name)) {
+      const m = Data.missionIndex.get(name);
+      const tag = m && m.series.potentialTags.find(t => countryIndex.has(t));
+      if (!tag) return;
+      showCountry(tag);
     }
-    if (state.tagFilter && !state.cells.has(name)) { state.tagFilter = ''; renderView(); }
     select(name, true);
   }
 
   function currentSeries() {
-    if (!state.view) return [];
-    if (state.view.type === 'country') return countryIndex.get(state.view.key) || [];
-    const f = Data.missionFiles.find(x => x.path === state.view.key);
-    if (!f) return [];
-    let s = f.series;
-    if (state.tagFilter) s = s.filter(x => !x.potentialTags.length || x.potentialTags.includes(state.tagFilter));
-    return s;
+    return state.view ? countryIndex.get(state.view.key) || [] : [];
   }
 
   function renderView() {
     const series = currentSeries();
-    const head = $('#treeHeader');
-    let h = '';
-    if (state.view.type === 'file') {
-      const f = Data.missionFiles.find(x => x.path === state.view.key);
-      h += `<h2>${esc(f.name)}</h2><span class="dim">${esc(f.path)} · ${f.src}</span>`;
-      const tags = [...new Set(f.series.flatMap(s => s.potentialTags))];
-      if (tags.length > 1) {
-        h += `<label class="dim">Country: <select id="tagFilter"><option value="">All series</option>${tags.map(t => `<option value="${esc(t)}"${t === state.tagFilter ? ' selected' : ''}>${esc(countryName(t))} (${esc(t)})</option>`).join('')}</select></label>`;
-      }
-      if (f.error) h += `<span class="err">Parse error: ${esc(f.error)}</span>`;
-    } else {
-      const t = state.view.key;
-      h += `<span id="flag"></span><h2>${esc(countryName(t))}</h2><span class="dim">${esc(t)} · series from ${[...new Set(series.map(s => s.file.name))].map(esc).join(', ')}</span>`;
-    }
-    head.innerHTML = h;
-    const tf = $('#tagFilter');
-    if (tf) tf.onchange = () => { state.tagFilter = tf.value; renderView(); };
-    if (state.view.type === 'country') {
-      Data.texture(`gfx/flags/${state.view.key}.tga`).then(c => {
-        const el = $('#flag');
-        if (c && el) { const img = document.createElement('img'); img.src = c.toDataURL(); img.style.height = '28px'; el.appendChild(img); }
-      });
-    }
+    const t = state.view.key;
+    const files = [...new Set(series.map(s => s.file.name))];
+    $('#treeHeader').innerHTML = `<span id="flag"></span><h2>${esc(countryName(t))}</h2><span class="dim">${esc(t)} · from ${files.map(esc).join(', ')}</span>`;
+    Data.texture(`gfx/flags/${t}.tga`).then(c => {
+      const el = $('#flag');
+      if (c && el) { const img = document.createElement('img'); img.src = c.toDataURL(); img.style.height = '28px'; el.appendChild(img); }
+    });
     renderTree(series);
   }
 
@@ -265,7 +202,6 @@
     applyZoom();
     loadImages();
     if (state.selected && state.cells.has(state.selected)) select(state.selected); else { state.selected = null; $('#details').hidden = true; }
-    highlightSearch();
   }
 
   async function loadImages() {
@@ -330,13 +266,9 @@
     for (const p of $('#arrows').querySelectorAll('path')) p.removeAttribute('class');
     $('#details').hidden = true;
   }
-  function highlightSearch() {
-    const q = $('#search').value.trim().toLowerCase();
-    for (const [n, c] of state.cells) c.el.classList.toggle('match', q.length >= 2 && (n.toLowerCase().includes(q) || missionTitle(c.m).toLowerCase().includes(q)));
-  }
 
   // ---------- describing missions ----------
-  const descOpts = () => ({ showHidden: !!state.opts.hidden, markScripted: !!state.opts.scripted });
+  const descOpts = () => ({ showHidden: false, markScripted: false });
   function describeSection(block, mode, scope) {
     if (!Array.isArray(block) || !block.length) return '<div class="dim">None</div>';
     return Describe.describe(block, mode, { ...descOpts(), scope }) || '<div class="dim">Nothing visible (only hidden script)</div>';
@@ -431,105 +363,25 @@
     const d = missionDesc(m);
     if (d) h += `<div class="tt-desc">${d}</div>`;
     h += `<h3>Requirements</h3>${describeSection(m.trigger, 'trigger', 'country')}`;
-    if (state.opts.raw && m.trigger) h += `<pre>${esc(rawOf(m, 'trigger'))}</pre>`;
     h += `<h3>Rewards</h3>${describeSection(m.effect, 'effect', 'country')}`;
-    if (state.opts.raw && m.effect) h += `<pre>${esc(rawOf(m, 'effect'))}</pre>`;
     h += `<h3>Required missions</h3><div class="links">${m.required.length ? m.required.map(link).join('') : '<span class="dim">None</span>'}</div>`;
     h += `<h3>Unlocks</h3><div class="links">${deps.length ? deps.map(x => link(x.name)).join('') : '<span class="dim">Nothing</span>'}</div>`;
     if (Array.isArray(m.highlight) && m.highlight.length) h += `<h3>Highlighted provinces</h3>${describeSection(m.highlight, 'trigger', 'province')}`;
-    if (state.opts.raw) h += `<h3>Full script</h3><pre>${esc(m.name + ' = {' + m.raw + '}')}</pre>`;
     $('#detailsBody').innerHTML = h;
     hydrateIcons($('#detailsBody'));
     const sn = iconSpriteName(m.icon) || iconSpriteName('mission_placeholder');
     if (sn) spriteURL(sn).then(u => { const i = $('#detIcon'); if (u && i) i.src = u; });
   }
-  function rawOf(m, key) {
-    const re = new RegExp('\\b' + key + '\\s*=\\s*\\{');
-    const i = m.raw.search(re);
-    if (i < 0) return '';
-    let depth = 0, j = m.raw.indexOf('{', i);
-    const start = i;
-    for (; j < m.raw.length; j++) { if (m.raw[j] === '{') depth++; else if (m.raw[j] === '}') { depth--; if (!depth) break; } }
-    return m.raw.slice(start, j + 1).replace(/^\t+/gm, s => s.slice(2));
-  }
   $('#detailsBody').addEventListener('click', e => { const a = e.target.closest('a[data-goto]'); if (a) jumpToMission(a.dataset.goto); });
   $('#closeDetails').onclick = clearSelection;
-
-  // ---------- export ----------
-  async function exportPNG() {
-    if (!state.layout) return;
-    const L = state.layout;
-    const c = document.createElement('canvas');
-    c.width = L.w; c.height = L.h;
-    const g = c.getContext('2d');
-    const grd = g.createLinearGradient(0, 0, 0, L.h);
-    grd.addColorStop(0, '#2b2418'); grd.addColorStop(1, '#17140f');
-    g.fillStyle = grd; g.fillRect(0, 0, L.w, L.h);
-    g.strokeStyle = '#a08550'; g.lineWidth = 3;
-    for (const p of $('#arrows').querySelectorAll('path[data-from]')) g.stroke(new Path2D(p.getAttribute('d')));
-    g.textAlign = 'center';
-    for (const col of L.cols) {
-      g.fillStyle = '#d9b45a'; g.font = '12px Segoe UI, sans-serif';
-      g.fillText(Describe.humanize(col.s.name).slice(0, 22), col.x + CELL_W / 2, 22);
-    }
-    const frame = await Data.sprite('GFX_mission_icons_frame');
-    const trig = await Data.sprite('gfx_mission_trigger');
-    const eff = await Data.sprite('gfx_mission_effect', 0);
-    const ph = iconSpriteName('mission_placeholder');
-    for (const it of L.items) {
-      const sn = iconSpriteName(it.m.icon) || ph;
-      const ic = sn ? await Data.sprite(sn) : null;
-      if (ic) g.drawImage(ic, it.x + 22, it.y + 20, 59, 63);
-      if (frame) g.drawImage(frame, it.x, it.y);
-      if (trig) g.drawImage(trig, it.x, it.y + 7);
-      if (eff) g.drawImage(eff, it.x + 70, it.y + 7);
-      g.font = 'bold 11px Segoe UI, sans-serif'; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 3;
-      const lines = wrap(g, missionTitle(it.m), 92).slice(0, 3);
-      const y0 = it.y + 103 - (lines.length - 1) * 6.5;
-      lines.forEach((ln, i) => g.fillText(ln, it.x + 51.5, y0 + i * 13));
-      g.shadowBlur = 0;
-    }
-    c.toBlob(b => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(b);
-      a.download = (state.view.type === 'file' ? state.view.key.split('/').pop().replace(/\.txt$/i, '') : state.view.key) + '_missions.png';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    });
-  }
-  function wrap(g, text, w) {
-    const words = text.split(/\s+/), lines = [];
-    let cur = '';
-    for (const wd of words) {
-      const t = cur ? cur + ' ' + wd : wd;
-      if (g.measureText(t).width > w && cur) { lines.push(cur); cur = wd; } else cur = t;
-    }
-    if (cur) lines.push(cur);
-    return lines;
-  }
 
   // ---------- wiring ----------
   $('#btnMod').onclick = () => pick('mod');
   $('#btnVanilla').onclick = () => pick('vanilla');
   $('#btnLoad').onclick = load;
-  $('#btnExport').onclick = exportPNG;
   $('#zoom').oninput = applyZoom;
   let searchTimer;
-  $('#search').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { renderList(); highlightSearch(); }, 150); };
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
-    state.tab = b.dataset.tab;
-    renderList();
-  });
-  for (const [id, key] of [['#optHidden', 'hidden'], ['#optRaw', 'raw'], ['#optScripted', 'scripted']]) {
-    const el = $(id);
-    el.checked = !!state.opts[key];
-    el.onchange = () => {
-      state.opts[key] = el.checked;
-      localStorage.setItem('emv-opts', JSON.stringify(state.opts));
-      if (state.selected) showDetails(state.selected);
-    };
-  }
+  $('#search').oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(renderList, 150); };
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') clearSelection();
     if (e.key === '/' && document.activeElement !== $('#search')) { e.preventDefault(); $('#search').focus(); }
@@ -539,5 +391,5 @@
   renderList();
   restoreFolders();
 
-  window.EMV = { state, Data, Describe, select, showFile, showCountry };
+  window.EMV = { state, Data, Describe, select, showCountry };
 })();

@@ -17,22 +17,14 @@
     <button id="btnLoad" disabled title="Read the folders again (e.g. after editing the mod)">Reload</button>
   </div>
   <div class="opts">
-    <label title="Show hidden_effect, hidden_trigger and the real conditions behind custom tooltips"><input type="checkbox" id="optHidden"> Show hidden</label>
-    <label title="Show the original script next to the English text in the details panel"><input type="checkbox" id="optRaw"> Show script</label>
-    <label title="Mark which lines come from scripted triggers/effects"><input type="checkbox" id="optScripted"> Mark scripted</label>
     <label title="Zoom"><input type="range" id="zoom" min="40" max="140" value="100" step="5"></label>
-    <button id="btnExport" disabled title="Save the current tree as a PNG image">Export PNG</button>
   </div>
   <div id="status"></div>
 </header>
 
 <main id="layout">
   <aside id="sidebar">
-    <div class="tabs">
-      <button data-tab="files" class="active">Files</button>
-      <button data-tab="countries">Countries</button>
-    </div>
-    <input id="search" type="search" placeholder="Search files, countries, missions…" autocomplete="off">
+    <input id="search" type="search" placeholder="Search countries…" autocomplete="off">
     <div id="list"></div>
   </aside>
 
@@ -44,7 +36,7 @@
         <ol>
           <li>Click <b>Mod folder…</b> and pick the mod's root folder (e.g. <code>Anbennar</code>). Skip this if you only want vanilla missions.</li>
           <li>EU4 is found automatically through Steam. If not, click <b>EU4 folder…</b> and pick your game install (e.g. <code>Steam/steamapps/common/Europa Universalis IV</code>).</li>
-          <li>Pick a mission file or a country on the left.</li>
+          <li>Pick a country on the left.</li>
         </ol>
         <p>Hover a mission to read its requirements and rewards in plain English. Click it to pin the details on the right. Folders are remembered for next time.</p>
       </div>

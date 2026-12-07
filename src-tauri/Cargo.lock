@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "eu4-mission-viewer"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "rfd",
  "serde",

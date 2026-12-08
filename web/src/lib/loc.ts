@@ -1,19 +1,28 @@
 // Localisation: loading English .yml files and turning EU4 formatted text into HTML.
 
+export interface FormatOptions {
+  /** HTML for a £name£ icon */
+  icon?: (name: string) => string;
+  /** Values for $name$ placeholders that aren't localisation keys */
+  vars?: Record<string, unknown>;
+  /** internal recursion guard */
+  depth?: number;
+}
+
 export const Loc = (() => {
-  const map = new Map();       // key -> text
-  const lower = new Map();     // lowercase key -> key (for case-insensitive lookups)
-  let colors = {
+  const map = new Map<string, string>();       // key -> text
+  const lower = new Map<string, string>();     // lowercase key -> key (for case-insensitive lookups)
+  let colors: Record<string, string> = {
     Y: '#ffd24a', G: '#4fd14f', R: '#ff5252', B: '#6ea8ff', W: '#ffffff', T: '#e6dcc4', O: '#ff9f3a',
     l: '#b9b9b9', g: '#9a9a9a', b: '#202020', P: '#c88cff', M: '#ff80c0', J: '#ffb070', C: '#5fd7ff',
     K: '#d0a060', V: '#b07cff', E: '#4fd1c5', L: '#d4b483', S: '#ff7070', U: '#9ecbff', '0': '#ffffff'
   };
 
-  function setColors(c) { colors = Object.assign({}, colors, c); }
+  function setColors(c: Record<string, string>) { colors = Object.assign({}, colors, c); }
 
   // priority: lower number = stronger. Only set if not already set by a stronger source.
-  const prio = new Map();
-  function addFile(text, priority) {
+  const prio = new Map<string, number>();
+  function addFile(text: string, priority: number) {
     let i = 0;
     const n = text.length;
     let first = true;
@@ -40,18 +49,19 @@ export const Loc = (() => {
     }
   }
 
-  function has(key) { return key != null && map.has(key); }
-  function raw(key) {
+  // Keys come straight from script, so anything is accepted (a block just isn't found)
+  function has(key: unknown): boolean { return typeof key === 'string' && map.has(key); }
+  function raw(key: unknown): string | undefined {
     if (key == null) return undefined;
-    if (map.has(key)) return map.get(key);
+    if (typeof key === 'string' && map.has(key)) return map.get(key);
     const k = lower.get(String(key).toLowerCase());
     return k !== undefined ? map.get(k) : undefined;
   }
 
-  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const esc = (s: unknown) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   // Friendly names for common dynamic text commands in [ ] brackets
-  const DYN = {
+  const DYN: Record<string, string> = {
     'root.getname': 'our country', 'root.getadjective': 'our', 'root.getusableadjective': 'our',
     'root.capital.getname': 'our capital', 'root.monarch.getname': 'our ruler', 'root.monarch.gettitle': 'our ruler',
     'root.getrulertitle': 'Ruler', 'root.heir.getname': 'our heir', 'root.gettitle': 'our country',
@@ -62,26 +72,26 @@ export const Loc = (() => {
     'root.getmagesname': 'Mages', // Anbennar: the country's mage estate ("Mages", "Magisterium"…)
   };
 
-  function dynText(expr) {
+  function dynText(expr: string): string {
     const k = expr.trim().toLowerCase();
     if (DYN[k]) return DYN[k];
     // mission/decision tooltips are read in our country's scope, so This.X reads like Root.X
     if (k.startsWith('this.') && k !== 'this.getname' && DYN['root.' + k.slice(5)]) return DYN['root.' + k.slice(5)];
     // Root.GetName style chains -> readable
     const parts = expr.split('.');
-    const last = parts.pop().replace(/^Get/, '');
+    const last = (parts.pop() ?? '').replace(/^Get/, '');
     const scope = parts.join(' ').replace(/Root/i, 'our').replace(/From/i, 'the other');
     return (scope ? scope + ' ' : '') + last.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
   }
 
   // "[Root.Monarch.GetTitle] [Root.Monarch.GetName]" and "The [Root.Monarch.GetTitle]" both just mean our ruler: say it once
-  const ruler = t => t
+  const ruler = (t: string) => t
     .replace(/\[(\w+)\.Monarch\.GetTitle\](\s*)\[\1\.Monarch\.GetName\]/gi, '$2[$1.Monarch.GetName]')
     .replace(/\b[Tt]he (\[(?:Root|This)\.Monarch\.GetTitle\])/g, '$1');
 
   // Convert EU4-formatted text to HTML.
   // opts.icon(name) -> html for £name£ icons; opts.depth internal recursion guard
-  function format(text, opts = {}) {
+  function format(text: unknown, opts: FormatOptions = {}): string {
     if (text == null) return '';
     const depth = opts.depth || 0;
     // "(Currently: [live value])" can't be known without a save: leave it out
@@ -108,7 +118,7 @@ export const Loc = (() => {
           const inner = s.slice(i + 1, j);
           const [key, fmt] = inner.split('|');
           i = j + 1;
-          let rep = depth < 6 ? raw(key) : undefined;
+          const rep = depth < 6 ? raw(key) : undefined;
           let html = rep !== undefined ? format(rep, { ...opts, depth: depth + 1 })
             : (opts.vars && opts.vars[key] !== undefined ? esc(opts.vars[key]) : `<span class="var">${esc(key)}</span>`);
           const colMatch = fmt && fmt.match(/[A-Za-z]/);
@@ -143,12 +153,12 @@ export const Loc = (() => {
   }
 
   // Plain-text version (for search / names)
-  function plain(text) {
+  function plain(text: unknown): string {
     if (text == null) return '';
     return ruler(String(text))
       .replace(/§[^!]?|§!/g, '')
-      .replace(/\$([^$|]+)(\|[^$]*)?\$/g, (m, k) => { const r = raw(k); return r !== undefined ? plain(r) : k; })
-      .replace(/\[([^\]]+)\]/g, (m, e) => dynText(e))
+      .replace(/\$([^$|]+)(\|[^$]*)?\$/g, (m, k: string) => { const r = raw(k); return r !== undefined ? plain(r) : k; })
+      .replace(/\[([^\]]+)\]/g, (m, e: string) => dynText(e))
       .replace(/[£¤][^£¤]*[£¤]/g, '')
       .replace(/\\n/g, ' ');
   }

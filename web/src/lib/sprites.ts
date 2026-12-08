@@ -1,28 +1,34 @@
 // Sprites as image URLs (decoded once and cached until the next load).
-import { Data } from './data.js';
-import { Loc } from './loc.js';
+import { Data } from './data';
+import { Loc } from './loc';
 
-const cache = new Map();
+const cache = new Map<string, Promise<string | null>>();
 
 export function clearSprites() { cache.clear(); }
 
 /** Promise of a data: URL for a sprite name (and frame), or null if it can't be found */
-export function spriteURL(name, frame = 0) {
+export function spriteURL(name: string, frame = 0): Promise<string | null> {
   const k = name + '#' + frame;
   if (!cache.has(k)) cache.set(k, Data.sprite(name, frame).then(c => c ? c.toDataURL() : null));
-  return cache.get(k);
+  return cache.get(k)!;
 }
 
 /** The sprite name for a mission's `icon`, or null */
-export function iconSpriteName(icon) {
-  if (!icon) return null;
+export function iconSpriteName(icon: unknown): string | null {
+  if (!icon || typeof icon !== 'string') return null;
   if (Data.sprites.has(icon)) return icon;
   if (Data.sprites.has('GFX_' + icon)) return 'GFX_' + icon;
   return null;
 }
 
 /** The images every mission cell uses */
-export async function loadChrome() {
+export interface Chrome {
+  frame: string | null;
+  trig: string | null;
+  eff: string | null;
+  placeholder: string | null;
+}
+export async function loadChrome(): Promise<Chrome> {
   const [frame, trig, eff] = await Promise.all([
     spriteURL('GFX_mission_icons_frame'), spriteURL('gfx_mission_trigger'), spriteURL('gfx_mission_effect', 0),
   ]);
@@ -30,10 +36,10 @@ export async function loadChrome() {
 }
 
 /** Fill in the £icon£ placeholders (<span class="ticon" data-icon>) inside generated text */
-export function hydrateIcons(root) {
+export function hydrateIcons(root: HTMLElement | null | undefined) {
   if (!root) return;
-  for (const el of root.querySelectorAll('.ticon[data-icon]')) {
-    const name = el.dataset.icon;
+  for (const el of root.querySelectorAll<HTMLElement>('.ticon[data-icon]')) {
+    const name = el.dataset.icon ?? '';
     el.removeAttribute('data-icon');
     const cand = ['GFX_text_' + name, 'GFX_' + name, name].find(n => Data.sprites.has(n));
     if (!cand) { el.textContent = ''; continue; }

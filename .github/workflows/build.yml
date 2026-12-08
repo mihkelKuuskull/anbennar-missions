@@ -29,10 +29,11 @@ jobs:
           node-version: lts/*
           cache: npm
 
-      # The Svelte frontend is built into dist/, which cargo embeds into the exe.
+      # The Svelte frontend is type-checked, then built into dist/, which cargo embeds into the exe.
       - name: Build frontend
         run: |
           npm ci
+          npm run check
           npm run build
 
       # Compile errors are also posted as annotations on the run's summary page.

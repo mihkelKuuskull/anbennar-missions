@@ -1,23 +1,50 @@
 <!-- The country header and its mission tree: columns of missions with arrows between them. -->
-<script>
-  import { Data } from './lib/data.js';
-  import { iconSpriteName } from './lib/sprites.js';
-  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS } from './lib/missions.js';
-  import { Loc } from './lib/loc.js';
+<script lang="ts">
+  import { Data, type Mission, type Series } from './lib/data';
+  import { iconSpriteName, type Chrome } from './lib/sprites';
+  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS } from './lib/missions';
+  import { Loc } from './lib/loc';
   import Sprite from './Sprite.svelte';
 
+  interface Props {
+    /** the country shown, or null for the welcome page */
+    tag: string | null;
+    series: Series[];
+    /** names of the missions in the tree */
+    shown: Set<string>;
+    selected: string | null;
+    /** percent */
+    zoom: number;
+    chrome: Chrome;
+    /** the tags this country can have been formed from, and the one picked */
+    origins?: string[];
+    origin?: string | null;
+    /** whether it has series that don't depend on the origin */
+    hasBase?: boolean;
+    onorigin: (origin: string | null) => void;
+    onselect: (name: string) => void;
+    onclear: () => void;
+    ontip: (html: string, e: MouseEvent) => void;
+    onmovetip: (e: MouseEvent) => void;
+    onhidetip: () => void;
+  }
   let { tag, series, shown, selected, zoom, chrome, origins = [], origin = null, hasBase = false, onorigin,
-    onselect, onclear, ontip, onmovetip, onhidetip } = $props();
+    onselect, onclear, ontip, onmovetip, onhidetip }: Props = $props();
+
+  /** A mission's cell, at its top-left corner */
+  interface Item { m: Mission; x: number; y: number }
+  /** An arrow from a required mission (a) to the one that needs it (b); x1 / x2 are its ends */
+  interface Edge { a: Item; b: Item; from: string; to: string; port: number; x1: number; x2: number }
 
   const CELL_W = 114, CELL_H = 160, HEAD_H = 4, PAD = 14;
 
   // Like the game: one column per slot (1..highest slot used), row = mission position.
   // Series that share a slot share its column; if one would land on cells another
   // series already uses, it is moved down below them instead of overlapping.
-  function layout(series) {
+  function layout(series: Series[]) {
     const maxSlot = Math.max(1, ...series.map(s => s.slot));
-    const used = new Map(); // slot -> Set of occupied rows
-    const items = [];
+    const used = new Map<number, Set<number>>(); // slot -> occupied rows
+    const items: Item[] = [];
     for (const s of series) {
       if (!s.missions.length) continue;
       const rows = used.get(s.slot) || new Set();
@@ -40,17 +67,18 @@
   // share a mission sit side by side instead of merging. The bend is mid-way through the gap
   // above the target.
   const MID = 51.5, PORT = 12;
-  const spread = (i, n) => (i - (n - 1) / 2) * PORT;
-  function routeArrows(items, byName) {
-    const list = items.flatMap(it => it.m.required.filter(r => byName.has(r)).map(r => ({ a: byName.get(r), b: it, from: r, to: it.m.name })));
-    const outs = new Map(), ins = new Map();
+  const spread = (i: number, n: number) => (i - (n - 1) / 2) * PORT;
+  function routeArrows(items: Item[], byName: Map<string, Item>) {
+    const list = items.flatMap(it => it.m.required.filter(r => byName.has(r))
+      .map((r): Edge => ({ a: byName.get(r)!, b: it, from: r, to: it.m.name, port: 0, x1: 0, x2: 0 })));
+    const outs = new Map<string, Edge[]>(), ins = new Map<string, Edge[]>();
     for (const e of list) {
-      (outs.get(e.from) || outs.set(e.from, []).get(e.from)).push(e);
-      (ins.get(e.to) || ins.set(e.to, []).get(e.to)).push(e);
+      (outs.get(e.from) || outs.set(e.from, []).get(e.from)!).push(e);
+      (ins.get(e.to) || ins.set(e.to, []).get(e.to)!).push(e);
     }
     // An arrow straight down its own column takes the middle port, so it stays a straight line
     // and the others fan out to its left and right instead of jogging across it.
-    const ports = (es, own, other) => {
+    const ports = (es: Edge[], own: (e: Edge) => Item, other: (e: Edge) => Item) => {
       const s = es.findIndex(e => other(e).x === own(e).x);
       es.forEach((e, i) => { e.port = s < 0 ? spread(i, es.length) : (i - s) * PORT; });
     };
@@ -66,8 +94,8 @@
     }
     // Straight down within a column: keep the line straight when one end has only this arrow
     for (const e of list) if (e.a.x === e.b.x) {
-      if (ins.get(e.to).length === 1) e.x2 = e.x1;
-      else if (outs.get(e.from).length === 1) e.x1 = e.x2;
+      if (ins.get(e.to)!.length === 1) e.x2 = e.x1;
+      else if (outs.get(e.from)!.length === 1) e.x1 = e.x2;
     }
     return list.map(e => {
       const y1 = e.a.y + 123, y2 = e.b.y - 2;
@@ -88,8 +116,8 @@
 
   // magic schools and artificery the shown missions ask for, as header chips
   const magic = $derived(magicNeeds(series));
-  const titles = names => names.map(n => '• ' + (Data.missionIndex.has(n) ? missionTitle(Data.missionIndex.get(n)) : n)).join('\n');
-  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const titles = (names: string[]) => names.map(n => { const m = Data.missionIndex.get(n); return '• ' + (m ? missionTitle(m) : n); }).join('\n');
+  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
   const artificeTip = $derived.by(() => {
     const { unlocks, requires } = magic.artificery;
     let t = '';
@@ -99,9 +127,9 @@
   });
 
   // highlighting: what the selected mission needs (anc) and what it unlocks (des)
-  const anc = $derived(selected ? ancestors(selected) : new Set());
-  const des = $derived(selected ? descendants(selected) : new Set());
-  function arrowClass({ from, to }) {
+  const anc = $derived(selected ? ancestors(selected) : new Set<string>());
+  const des = $derived(selected ? descendants(selected) : new Set<string>());
+  function arrowClass({ from, to }: { from: string; to: string }) {
     if (!selected) return undefined;
     if ((to === selected || anc.has(to)) && anc.has(from)) return 'hl-up';
     if ((from === selected || des.has(from)) && des.has(to)) return 'hl-down';
@@ -109,28 +137,31 @@
   }
 
   // ---------- tooltips (one listener for the whole tree) ----------
-  let tipFor = null;
+  let tipFor: string | null = null;
+  // the mission cell an event happened in, and its mission's name
+  const cellOf = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.mission');
   function hideTip() { tipFor = null; onhidetip(); }
-  function onmouseover(e) {
-    const el = e.target.closest('.mission');
-    if (!el) return;
-    const part = e.target.dataset.part || null;
+  function onmouseover(e: MouseEvent) {
+    const el = cellOf(e);
+    const it = el && byName.get(el.dataset.m ?? '');
+    if (!el || !it) return;
+    const part = ((e.target as HTMLElement).dataset.part || null) as 'trigger' | 'effect' | null;
     const key = el.dataset.m + '|' + part;
     if (tipFor === key) return;
     tipFor = key;
-    ontip(missionTooltip(byName.get(el.dataset.m).m, part, n => shown.has(n)), e);
+    ontip(missionTooltip(it.m, part, n => shown.has(n)), e);
   }
-  function onmouseout(e) {
-    const to = e.relatedTarget;
+  function onmouseout(e: MouseEvent) {
+    const to = e.relatedTarget as Element | null;
     if (to && to.closest && to.closest('.mission')) return;
     hideTip();
   }
-  function onclick(e) {
-    const el = e.target.closest('.mission');
-    if (el) { hideTip(); onselect(el.dataset.m); }
+  function onclick(e: MouseEvent) {
+    const el = cellOf(e);
+    if (el) { hideTip(); onselect(el.dataset.m ?? ''); }
   }
-  function onbackgroundclick(e) {
-    if (!e.target.closest('.mission')) onclear();
+  function onbackgroundclick(e: MouseEvent) {
+    if (!cellOf(e)) onclear();
   }
 </script>
 

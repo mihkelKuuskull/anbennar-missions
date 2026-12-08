@@ -1,9 +1,13 @@
 <!-- Hover tooltip that follows the mouse and stays inside the window. tip: { html, x, y } or null -->
-<script>
-  import { hydrateIcons } from './lib/sprites.js';
+<script lang="ts" module>
+  export interface Tip { html: string; x: number; y: number }
+</script>
 
-  let { tip } = $props();
-  let el = $state();
+<script lang="ts">
+  import { hydrateIcons } from './lib/sprites';
+
+  let { tip }: { tip: Tip | null } = $props();
+  let el = $state<HTMLElement>();
   let left = $state(0), top = $state(0);
   let clipped = $state(false);
 
@@ -13,7 +17,7 @@
     void tip.html;
     hydrateIcons(el);
     clipped = false;
-    const frame = requestAnimationFrame(() => { clipped = el && el.scrollHeight > el.clientHeight + 2; });
+    const frame = requestAnimationFrame(() => { clipped = !!el && el.scrollHeight > el.clientHeight + 2; });
     return () => cancelAnimationFrame(frame);
   });
 

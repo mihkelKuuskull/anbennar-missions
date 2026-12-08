@@ -1,10 +1,16 @@
 <!-- Country list with search. -->
-<script>
-  import { countryName, seriesFor, defaultOrigin } from './lib/missions.js';
+<script lang="ts">
+  import { countryName, seriesFor, defaultOrigin, type CountryIndex } from './lib/missions';
 
-  let { countries, active, onpick } = $props();
+  interface Props {
+    countries: CountryIndex | null;
+    /** the tag being shown */
+    active: string | null;
+    onpick: (tag: string) => void;
+  }
+  let { countries, active, onpick }: Props = $props();
   let query = $state('');
-  let input;
+  let input: HTMLInputElement;
 
   export function focus() { input.focus(); }
 

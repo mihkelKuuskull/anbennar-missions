@@ -1,8 +1,8 @@
 <!-- An <img> for a sprite name; renders nothing until (or unless) the sprite decodes. -->
-<script>
-  import { spriteURL } from './lib/sprites.js';
+<script lang="ts">
+  import { spriteURL } from './lib/sprites';
 
-  let { name, class: cls = undefined } = $props();
+  let { name, class: cls = undefined }: { name: string | null | undefined; class?: string } = $props();
   const url = $derived(name ? spriteURL(name) : null);
 </script>
 

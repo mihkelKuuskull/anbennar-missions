@@ -5,11 +5,30 @@
 //   v  - string value, an array of child nodes (block), or null for bare items
 //   s,e - source offsets of the block body (only for blocks), used to re-read raw text
 
-export const PDX = (() => {
-  const OPS = ['<=', '>=', '!=', '?=', '==', '=', '<', '>'];
+export type Op = '=' | '<' | '>' | '<=' | '>=' | '!=' | '?=';
+/** A block's children, in order */
+export type Block = PNode[];
+/** What can follow `key =`: a word / quoted string, or a { block } */
+export type Value = string | Block;
+/** `key = value` (s/e only for blocks) */
+export interface KeyNode { k: string; op: Op; v: Value; s?: number; e?: number; q?: boolean }
+/** A bare item in a list, like the `a b c` in `x = { a b c }` */
+export interface BareNode { k: string; op: null; v: null; q: boolean; s?: undefined; e?: undefined }
+export type PNode = KeyNode | BareNode;
+/** Anything that might be a block: a string (or nothing) just has no children */
+export type MaybeBlock = Value | null | undefined;
 
-  function tokenize(text) {
-    const toks = [];
+type Token =
+  | { t: '{'; p: number }
+  | { t: '}'; p: number }
+  | { t: 's'; v: string; q?: boolean; p: number }
+  | { t: 'op'; v: Op; p: number };
+
+export const PDX = (() => {
+  const OPS = ['<=', '>=', '!=', '?=', '==', '=', '<', '>'] as const;
+
+  function tokenize(text: string): Token[] {
+    const toks: Token[] = [];
     const n = text.length;
     let i = 0;
     while (i < n) {
@@ -22,7 +41,7 @@ export const PDX = (() => {
         continue;
       }
       if (c === 123 /* { */ || c === 125 /* } */) {
-        toks.push({ t: c === 123 ? '{' : '}', p: i });
+        toks.push(c === 123 ? { t: '{', p: i } : { t: '}', p: i });
         i++;
         continue;
       }
@@ -41,7 +60,7 @@ export const PDX = (() => {
         continue;
       }
       if (c === 61 || c === 60 || c === 62 || c === 33 || c === 63) {
-        let op = null;
+        let op: (typeof OPS)[number] | null = null;
         for (const o of OPS) {
           if (text.startsWith(o, i)) { op = o; break; }
         }
@@ -66,12 +85,12 @@ export const PDX = (() => {
     return toks;
   }
 
-  function parse(text) {
+  function parse(text: string): Block {
     const toks = tokenize(text);
     let pos = 0;
 
-    function parseBlock(depth) {
-      const out = [];
+    function parseBlock(depth: number): Block {
+      const out: Block = [];
       while (pos < toks.length) {
         const tk = toks[pos];
         if (tk.t === '}') {
@@ -133,21 +152,21 @@ export const PDX = (() => {
   }
 
   // ---- helpers for working with parsed nodes ----
-  function get(block, key) {
+  function get(block: MaybeBlock, key: string): Value | undefined {
     if (!Array.isArray(block)) return undefined;
     for (const n of block) if (n.k === key && n.op) return n.v;
     return undefined;
   }
-  function getAll(block, key) {
+  function getAll(block: MaybeBlock, key: string): Value[] {
     if (!Array.isArray(block)) return [];
-    return block.filter(n => n.k === key && n.op).map(n => n.v);
+    return block.filter((n): n is KeyNode => n.k === key && !!n.op).map(n => n.v);
   }
-  function getNode(block, key) {
+  function getNode(block: MaybeBlock, key: string): KeyNode | undefined {
     if (!Array.isArray(block)) return undefined;
     for (const n of block) if (n.k === key && n.op) return n;
     return undefined;
   }
-  function bareValues(block) {
+  function bareValues(block: MaybeBlock): string[] {
     if (!Array.isArray(block)) return [];
     return block.filter(n => n.op === null).map(n => n.k);
   }
@@ -155,7 +174,7 @@ export const PDX = (() => {
   // Decode bytes as UTF-8, falling back to Windows-1252 (EU4 script files are often ANSI)
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   const cp1252 = new TextDecoder('windows-1252');
-  function decode(bytes) {
+  function decode(bytes: Uint8Array): string {
     try { return utf8.decode(bytes); } catch (e) { return cp1252.decode(bytes); }
   }
 

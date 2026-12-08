@@ -1,37 +1,43 @@
 <!-- The whole window: folder bar, country list, mission tree, details panel and tooltip. -->
-<script>
+<script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { AppFS } from './lib/fs.js';
-  import { Data } from './lib/data.js';
-  import { Describe } from './lib/describe.js';
-  import { clearSprites, loadChrome } from './lib/sprites.js';
-  import { buildCountryIndex, seriesFor, defaultOrigin } from './lib/missions.js';
+  import { AppFS } from './lib/fs';
+  import type { Chrome } from './lib/sprites';
+  import type { CountryIndex } from './lib/missions';
+  import type { Tip } from './Tooltip.svelte';
+  import { Data } from './lib/data';
+  import { Describe } from './lib/describe';
+  import { clearSprites, loadChrome } from './lib/sprites';
+  import { buildCountryIndex, seriesFor, defaultOrigin } from './lib/missions';
   import Sidebar from './Sidebar.svelte';
   import TreeView from './TreeView.svelte';
   import Details from './Details.svelte';
   import Tooltip from './Tooltip.svelte';
 
-  let modFS = $state.raw(null), vanillaFS = $state.raw(null);
+  type FolderKind = 'mod' | 'vanilla';
+
+  let modFS = $state.raw<AppFS | null>(null), vanillaFS = $state.raw<AppFS | null>(null);
   let busy = $state(false);
   let status = $state('');
-  let countries = $state.raw(null); // tag -> series[]; null until something has loaded
-  let chrome = $state.raw({});      // mission frame / trigger / effect image URLs
-  let view = $state(null);          // the country tag being shown
-  let selected = $state(null);      // the selected mission's name
+  let countries = $state.raw<CountryIndex | null>(null); // null until something has loaded
+  // mission frame / trigger / effect image URLs
+  let chrome = $state.raw<Chrome>({ frame: null, trig: null, eff: null, placeholder: null });
+  let view = $state<string | null>(null);     // the country tag being shown
+  let selected = $state<string | null>(null); // the selected mission's name
   let zoom = $state(100);
-  let tip = $state(null);           // { html, x, y }
+  let tip = $state<Tip | null>(null);
   let restoring = $state(true);     // still looking up saved / Steam folders
   let failed = $state(false);       // the last load threw
   let foldersOpen = $state(false);  // the folder popover in the top bar
-  let foldersEl = $state(null);
-  let sidebar = $state(null);
+  let foldersEl = $state<HTMLElement | null>(null);
+  let sidebar = $state<{ focus(): void } | null>(null);
 
   // Picked origin per formed nation (tag -> origin tag, or '' for none of them); remembered
-  let originPicks = $state(JSON.parse(localStorage.getItem('emv-origin') || '{}'));
+  let originPicks = $state<Record<string, string>>(JSON.parse(localStorage.getItem('emv-origin') || '{}'));
   const country = $derived(view && countries ? countries.get(view) : null);
   const origin = $derived.by(() => {
     if (!country?.origins.length) return null;
-    const p = originPicks[view];
+    const p = originPicks[view!];
     if (p === '') return null;
     return country.origins.includes(p) ? p : defaultOrigin(country);
   });
@@ -41,30 +47,31 @@
   const selectedMission = $derived.by(() => { void countries; return selected ? Data.missionIndex.get(selected) : null; });
 
   // ---------- folders (paths are remembered in localStorage) ----------
-  const savedPaths = () => JSON.parse(localStorage.getItem('emv-paths') || '{}');
-  function setFolder(kind, path) {
+  const savedPaths = (): Partial<Record<FolderKind, string>> => JSON.parse(localStorage.getItem('emv-paths') || '{}');
+  function setFolder(kind: FolderKind, path: string | null) {
     const fs = path ? new AppFS(path) : null;
     if (kind === 'mod') modFS = fs; else vanillaFS = fs;
     const p = savedPaths(); p[kind] = path || ''; localStorage.setItem('emv-paths', JSON.stringify(p));
   }
-  async function pick(kind) {
+  async function pick(kind: FolderKind) {
     const title = kind === 'mod' ? 'Pick the mod folder (contains missions and localisation)' : 'Pick your Europa Universalis IV install folder';
-    const path = await AppFS.invoke('pick_folder', { title, start: savedPaths()[kind] || null });
+    const path = await AppFS.invoke<string | null>('pick_folder', { title, start: savedPaths()[kind] || null });
     if (path) { setFolder(kind, path); load(); }
   }
   async function restoreFolders() {
     try {
       const p = savedPaths();
-      for (const kind of ['mod', 'vanilla']) {
-        if (p[kind] && await AppFS.invoke('folder_exists', { path: p[kind] }).catch(() => false)) setFolder(kind, p[kind]);
+      for (const kind of ['mod', 'vanilla'] as const) {
+        const path = p[kind];
+        if (path && await AppFS.invoke<boolean>('folder_exists', { path }).catch(() => false)) setFolder(kind, path);
       }
       // Nothing saved (or it's gone): use the Steam installs
       if (!vanillaFS) {
-        const eu4 = await AppFS.invoke('detect_eu4').catch(() => null);
+        const eu4 = await AppFS.invoke<string | null>('detect_eu4').catch(() => null);
         if (eu4) setFolder('vanilla', eu4);
       }
       if (!modFS) {
-        const anbennar = await AppFS.invoke('detect_anbennar').catch(() => null);
+        const anbennar = await AppFS.invoke<string | null>('detect_anbennar').catch(() => null);
         if (anbennar) setFolder('mod', anbennar);
       }
     } catch (e) {
@@ -82,53 +89,55 @@
     try {
       await Data.load(modFS, vanillaFS, t => { status = t; });
       chrome = await loadChrome();
-      countries = buildCountryIndex();
+      const index = buildCountryIndex();
+      countries = index;
       status = '';
       const last = JSON.parse(localStorage.getItem('emv-view') || 'null');
-      if (last && last.type === 'country' && countries.has(last.key)) showCountry(last.key);
+      if (last && last.type === 'country' && index.has(last.key)) showCountry(last.key);
       else view = null;
     } catch (e) {
       console.error(e);
-      status = 'Error: ' + e.message;
+      status = 'Error: ' + (e instanceof Error ? e.message : String(e));
       failed = true;
     }
     busy = false;
   }
 
   // ---------- views & selection ----------
-  function showCountry(tag) {
+  function showCountry(tag: string) {
     view = tag;
     localStorage.setItem('emv-view', JSON.stringify({ type: 'country', key: tag }));
     if (selected && !shown.has(selected)) selected = null;
   }
-  function pickOrigin(o) {
+  function pickOrigin(o: string | null) {
+    if (!view) return;
     originPicks[view] = o ?? '';
     localStorage.setItem('emv-origin', JSON.stringify(originPicks));
     if (selected && !shown.has(selected)) selected = null;
   }
-  async function select(name, scroll) {
+  async function select(name: string, scroll = false) {
     selected = name;
     if (!scroll) return;
     await tick();
     document.querySelector(`.mission[data-m="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
   }
   // Follow a link to a mission: switch to a country whose tree contains it
-  function jumpToMission(name) {
+  function jumpToMission(name: string) {
     if (!shown.has(name)) {
       const m = Data.missionIndex.get(name);
       if (!m) return;
       // stay on this country if one of its origins has the mission, else go to one that has it
-      const tag = m.series.tagOrigins.has(view) ? view : m.series.potentialTags.find(t => countries.has(t));
+      const tag = view && m.series.tagOrigins.has(view) ? view : m.series.potentialTags.find(t => countries?.has(t));
       if (!tag) return;
       if (tag !== view) showCountry(tag);
       const origins = m.series.tagOrigins.get(tag);
-      if (origins && !origins.has(origin)) pickOrigin([...origins][0]);
+      if (origins && !(origin && origins.has(origin))) pickOrigin([...origins][0]);
     }
     select(name, true);
   }
   function clearSelection() { selected = null; }
 
-  function onkeydown(e) {
+  function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') { if (foldersOpen) foldersOpen = false; else clearSelection(); }
     if (e.key === '/' && document.activeElement?.id !== 'search') { e.preventDefault(); sidebar?.focus(); }
   }
@@ -139,7 +148,7 @@
   });
 </script>
 
-<svelte:window {onkeydown} onclick={e => { if (foldersOpen && !foldersEl?.contains(e.target)) foldersOpen = false; }} />
+<svelte:window {onkeydown} onclick={e => { if (foldersOpen && !foldersEl?.contains(e.target as Node)) foldersOpen = false; }} />
 
 <!-- The two folder rows, shared by the startup screen and the top-bar popover -->
 {#snippet folderRows()}

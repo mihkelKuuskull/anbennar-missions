@@ -1,12 +1,19 @@
 <!-- The pinned panel on the right for the selected mission. -->
-<script>
-  import { Describe } from './lib/describe.js';
-  import { hydrateIcons, iconSpriteName } from './lib/sprites.js';
-  import { dependents, describeSection, missionDesc, missionTitleHTML } from './lib/missions.js';
+<script lang="ts">
+  import { Describe } from './lib/describe';
+  import { hydrateIcons, iconSpriteName } from './lib/sprites';
+  import { dependents, describeSection, missionDesc, missionTitleHTML } from './lib/missions';
+  import type { Mission } from './lib/data';
   import Sprite from './Sprite.svelte';
 
-  let { mission: m, onjump, onclose } = $props();
-  let body;
+  interface Props {
+    mission: Mission;
+    /** follow a link to another mission */
+    onjump: (name: string) => void;
+    onclose: () => void;
+  }
+  let { mission: m, onjump, onclose }: Props = $props();
+  let body: HTMLElement | undefined;
 
   const deps = $derived(dependents(m.name));
   const desc = $derived(missionDesc(m));
@@ -14,7 +21,7 @@
   $effect(() => { void m; hydrateIcons(body); });
 </script>
 
-{#snippet links(names, empty)}
+{#snippet links(names: string[], empty: string)}
   <div class="links">
     {#each names as n}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_missing_attribute -->
@@ -32,7 +39,7 @@
       <Sprite name={iconSpriteName(m.icon) || iconSpriteName('mission_placeholder')} />
       <div>
         <div class="t">{@html missionTitleHTML(m)}</div>
-        <div class="meta">{m.name} · {m.series.name} · slot {m.series.slot}, row {m.position}<br>{m.series.file.path}</div>
+        <div class="meta">{m.name} · {m.series.name} · slot {m.series.slot}, row {m.position}<br>{m.series.file?.path}</div>
       </div>
     </div>
     {#if desc}<div class="tt-desc">{@html desc}</div>{/if}

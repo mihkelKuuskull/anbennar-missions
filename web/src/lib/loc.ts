@@ -77,6 +77,9 @@ export const Loc = (() => {
     if (DYN[k]) return DYN[k];
     // mission/decision tooltips are read in our country's scope, so This.X reads like Root.X
     if (k.startsWith('this.') && k !== 'this.getname' && DYN['root.' + k.slice(5)]) return DYN['root.' + k.slice(5)];
+    // estate names ("[Country.GetNobilityName] Influence"): the game shows the estate's own name, "Nobility Influence"
+    const estate = /^(?:root|this|country|owner|from)\.get(nobility|burghers|clergy|mages|jains|vaishyas|rajputs|brahmins|marathas|dhimmi|tribes|adventurers|eunuchs|cossacks|artificers|parliament|uppercastes)(?:orfallback)?name$/.exec(k);
+    if (estate) return estate[1] === 'uppercastes' ? 'Upper Castes' : estate[1][0].toUpperCase() + estate[1].slice(1);
     // Root.GetName style chains -> readable
     const parts = expr.split('.');
     const last = (parts.pop() ?? '').replace(/^Get/, '');

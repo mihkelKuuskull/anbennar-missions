@@ -61,7 +61,9 @@ export const Data = {
   events: new Map<string, GameEvent>(),          // event id
   areas: new Set<string>(), regions: new Set<string>(), superregions: new Set<string>(), provincegroups: new Set<string>(),
   continents: new Set<string>(), tradenodes: new Set<string>(), colonialRegions: new Set<string>(),
-  advisorTypes: new Set<string>(),
+  advisorTypes: new Map<string, Block>(),        // advisor type -> its definition
+  reforms: new Map<string, Block>(),             // government reform -> its definition
+  reformTiers: new Map<string, number>(),        // government reform -> tier (1-based), from the governments' reform_levels
   missionIndex: new Map<string, Mission>(),      // mission name
   imageCache: new Map<string, Promise<HTMLCanvasElement | null>>(),
   loadTime: 0,
@@ -214,7 +216,22 @@ async function loadMapKeys() {
   }
   Data.advisorTypes.clear();
   for (const f of await layered('common/advisortypes', '.txt')) {
-    for (const n of PDX.parse(await readText(f.fs, f.path))) if (n.op) Data.advisorTypes.add(n.k);
+    for (const n of PDX.parse(await readText(f.fs, f.path))) if (n.op && Array.isArray(n.v)) Data.advisorTypes.set(n.k, n.v);
+  }
+  Data.reforms.clear();
+  for (const f of await layered('common/government_reforms', '.txt')) {
+    for (const n of PDX.parse(await readText(f.fs, f.path))) if (n.op && Array.isArray(n.v)) Data.reforms.set(n.k, n.v);
+  }
+  Data.reformTiers.clear();
+  for (const f of await layered('common/governments', '.txt')) {
+    for (const gov of PDX.parse(await readText(f.fs, f.path))) {
+      const levels = Array.isArray(gov.v) ? PDX.get(gov.v, 'reform_levels') : undefined;
+      if (!Array.isArray(levels)) continue;
+      levels.filter(l => Array.isArray(l.v)).forEach((level, i) => {
+        const reforms = PDX.get(level.v as Block, 'reforms');
+        if (Array.isArray(reforms)) for (const r of reforms) if (!Data.reformTiers.has(r.k)) Data.reformTiers.set(r.k, i + 1);
+      });
+    }
   }
   Data.colonialRegions.clear();
   for (const f of await layered('common/colonial_regions', '.txt')) {

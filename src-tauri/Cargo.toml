@@ -1,6 +1,6 @@
 [package]
 name = "eu4-mission-viewer"
-version = "1.0.5"
+version = "1.1.0"
 description = "EU4 Mission Tree Viewer"
 edition = "2021"
 

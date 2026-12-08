@@ -47,8 +47,22 @@
       (outs.get(e.from) || outs.set(e.from, []).get(e.from)).push(e);
       (ins.get(e.to) || ins.set(e.to, []).get(e.to)).push(e);
     }
-    for (const es of outs.values()) es.sort((p, q) => p.b.x - q.b.x || p.b.y - q.b.y).forEach((e, i) => { e.x1 = e.a.x + MID + spread(i, es.length); });
-    for (const es of ins.values()) es.sort((p, q) => p.a.x - q.a.x || p.a.y - q.a.y).forEach((e, i) => { e.x2 = e.b.x + MID + spread(i, es.length); });
+    // An arrow straight down its own column takes the middle port, so it stays a straight line
+    // and the others fan out to its left and right instead of jogging across it.
+    const ports = (es, own, other) => {
+      const s = es.findIndex(e => other(e).x === own(e).x);
+      es.forEach((e, i) => { e.port = s < 0 ? spread(i, es.length) : (i - s) * PORT; });
+    };
+    for (const es of outs.values()) {
+      es.sort((p, q) => p.b.x - q.b.x || p.b.y - q.b.y);
+      ports(es, e => e.a, e => e.b);
+      for (const e of es) e.x1 = e.a.x + MID + e.port;
+    }
+    for (const es of ins.values()) {
+      es.sort((p, q) => p.a.x - q.a.x || p.a.y - q.a.y);
+      ports(es, e => e.b, e => e.a);
+      for (const e of es) e.x2 = e.b.x + MID + e.port;
+    }
     // Straight down within a column: keep the line straight when one end has only this arrow
     for (const e of list) if (e.a.x === e.b.x) {
       if (ins.get(e.to).length === 1) e.x2 = e.x1;

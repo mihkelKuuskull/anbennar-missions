@@ -58,12 +58,15 @@ export const Loc = (() => {
     'root.religion.getname': 'our religion', 'root.culture.getname': 'our culture',
     'root.owner.getname': 'the owner', 'this.getname': 'this', 'prev.getname': 'the previous scope',
     'from.getname': 'the other country', 'getname': 'this', 'root.monarch.getherhis': 'their',
-    'root.monarch.getsheheheshe': 'they', 'root.monarch.getherhim': 'them'
+    'root.monarch.getsheheheshe': 'they', 'root.monarch.getherhim': 'them',
+    'root.getmagesname': 'Mages', // Anbennar: the country's mage estate ("Mages", "Magisterium"…)
   };
 
   function dynText(expr) {
     const k = expr.trim().toLowerCase();
     if (DYN[k]) return DYN[k];
+    // mission/decision tooltips are read in our country's scope, so This.X reads like Root.X
+    if (k.startsWith('this.') && k !== 'this.getname' && DYN['root.' + k.slice(5)]) return DYN['root.' + k.slice(5)];
     // Root.GetName style chains -> readable
     const parts = expr.split('.');
     const last = parts.pop().replace(/^Get/, '');
@@ -71,12 +74,18 @@ export const Loc = (() => {
     return (scope ? scope + ' ' : '') + last.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
   }
 
+  // "[Root.Monarch.GetTitle] [Root.Monarch.GetName]" and "The [Root.Monarch.GetTitle]" both just mean our ruler: say it once
+  const ruler = t => t
+    .replace(/\[(\w+)\.Monarch\.GetTitle\](\s*)\[\1\.Monarch\.GetName\]/gi, '$2[$1.Monarch.GetName]')
+    .replace(/\b[Tt]he (\[(?:Root|This)\.Monarch\.GetTitle\])/g, '$1');
+
   // Convert EU4-formatted text to HTML.
   // opts.icon(name) -> html for £name£ icons; opts.depth internal recursion guard
   function format(text, opts = {}) {
     if (text == null) return '';
     const depth = opts.depth || 0;
-    let s = String(text);
+    // "(Currently: [live value])" can't be known without a save: leave it out
+    let s = ruler(String(text)).replace(/\s*\((?:currently|current)\s*:?[^()[]*\[[^\]]+\][^()]*\)/gi, '');
     let out = '';
     let open = 0;
     let i = 0;
@@ -136,7 +145,7 @@ export const Loc = (() => {
   // Plain-text version (for search / names)
   function plain(text) {
     if (text == null) return '';
-    return String(text)
+    return ruler(String(text))
       .replace(/§[^!]?|§!/g, '')
       .replace(/\$([^$|]+)(\|[^$]*)?\$/g, (m, k) => { const r = raw(k); return r !== undefined ? plain(r) : k; })
       .replace(/\[([^\]]+)\]/g, (m, e) => dynText(e))

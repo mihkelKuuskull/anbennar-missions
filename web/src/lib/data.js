@@ -1,7 +1,9 @@
 // Loads everything the mission viewer needs from a mod folder and/or the EU4 install folder.
-'use strict';
+import { PDX } from './parser.js';
+import { Images } from './images.js';
+import { Loc } from './loc.js';
 
-const Data = {
+export const Data = {
   mod: null, vanilla: null,
   replacePaths: [],
   missionFiles: [],          // { name, path, src, text, series: [...] }
@@ -229,20 +231,47 @@ const Data = {
           s.missions.push(m);
         }
       }
-      s.potentialTags = extractTags(s.potential);
+      s.tagOrigins = extractTagOrigins(s.potential);
+      s.potentialTags = [...s.tagOrigins.keys()];
       series.push(s);
     }
     return series;
   }
 
-  // Collect tag = XXX (and was_tag / is_or_was_tag) from a potential, skipping negated blocks
-  function extractTags(block, neg = false, out = new Set()) {
-    if (!Array.isArray(block)) return [...out];
-    for (const n of block) {
-      if (!neg && (n.k === 'tag' || n.k === 'was_tag' || n.k === 'is_or_was_tag') && typeof n.v === 'string') out.add(n.v);
-      else if (Array.isArray(n.v)) extractTags(n.v, neg || n.k === 'NOT' || n.k === 'NOR', out);
+  // Which countries a potential lets in: tag -> null (always) or a Set of origin tags.
+  // `tag = F78` next to `was_tag = U13` in the same AND (or the potential's own top level)
+  // means "F78, but only if it was U13", i.e. a branch a formed nation keeps from its origin.
+  // Elsewhere tag / was_tag / is_or_was_tag count as plain tags. Negated blocks are skipped.
+  function extractTagOrigins(block) {
+    const out = new Map();
+    const always = t => out.set(t, null);
+    const fromOrigin = (t, origins) => {
+      if (out.has(t) && out.get(t) === null) return;
+      const set = out.get(t) || new Set();
+      for (const o of origins) set.add(o);
+      out.set(t, set);
+    };
+    const str = n => typeof n.v === 'string';
+    function walk(b, isAnd) {
+      const tags = isAnd ? b.filter(n => n.k === 'tag' && str(n)).map(n => n.v) : [];
+      // was_tag = X directly, or OR = { was_tag = X was_tag = Y } holding nothing else
+      const origins = [];
+      if (tags.length) for (const n of b) {
+        if (n.k === 'was_tag' && str(n)) origins.push(n.v);
+        else if (n.k === 'OR' && Array.isArray(n.v) && n.v.length && n.v.every(c => c.k === 'was_tag' && str(c))) origins.push(...n.v.map(c => c.v));
+      }
+      for (const n of b) {
+        if (str(n) && (n.k === 'tag' || n.k === 'was_tag' || n.k === 'is_or_was_tag')) {
+          if (origins.length && n.k === 'tag') fromOrigin(n.v, origins);
+          else if (!(origins.length && n.k === 'was_tag')) always(n.v);
+        } else if (Array.isArray(n.v) && n.k !== 'NOT' && n.k !== 'NOR') {
+          if (origins.length && n.k === 'OR' && n.v.every(c => c.k === 'was_tag')) continue; // already read as origins
+          walk(n.v, n.k === 'AND');
+        }
+      }
     }
-    return [...out];
+    if (Array.isArray(block)) walk(block, true);
+    return out;
   }
 
   async function loadMissions(progress) {

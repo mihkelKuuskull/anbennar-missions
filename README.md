@@ -40,12 +40,33 @@ The exe is built on GitHub (`.github/workflows/build.yml`), so nothing needs to 
   The workflow attaches `EU4-Mission-Tree-Viewer.exe` to a new release.
 
 ## Code
-It's a [Tauri](https://tauri.app) app: a small Rust program (`src-tauri/`) that shows the screen in `web/` (HTML/JS)
-in a window and gives it access to the folders you pick.
-- `web/js/parser.js`: Paradox script parser
-- `web/js/describe.js`: script → English
-- `web/js/data.js`: loads missions, localisation, sprites, scripted triggers/effects, modifiers, events
-- `web/js/images.js`: DDS/TGA decoding
-- `web/js/app.js`: UI
-- `web/js/fs.js`: asks the Rust side to list and read files
+It's a [Tauri](https://tauri.app) app: a small Rust program (`src-tauri/`) that shows the screen in `web/`
+(a [Svelte](https://svelte.dev) app built with [Vite](https://vite.dev)) in a window and gives it access to the folders you pick.
+- `web/src/App.svelte`: the window: folder bar, wiring between the parts
+- `web/src/Sidebar.svelte`, `TreeView.svelte`, `Details.svelte`, `Tooltip.svelte`: country list, mission tree, details panel, hover tooltip
+- `web/src/lib/parser.js`: Paradox script parser
+- `web/src/lib/describe.js`: script → English
+- `web/src/lib/data.js`: loads missions, localisation, sprites, scripted triggers/effects, modifiers, events
+- `web/src/lib/missions.js`: country index, required/unlocked missions, tooltip text
+- `web/src/lib/images.js`, `sprites.js`: DDS/TGA decoding, sprites as image URLs
+- `web/src/lib/fs.js`: asks the Rust side to list and read files
 - `src-tauri/src/main.rs`: desktop shell (file access, folder dialog, finding EU4 through Steam)
+
+### Building on your PC
+Needs [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) (LTS).
+```
+npm install
+npm run build
+cd src-tauri
+cargo build --release
+```
+`npm run build` writes the frontend to `dist/`, which `cargo build` puts inside the exe.
+
+While working on the UI, run the Vite dev server and an app that loads from it, so changes show up without rebuilding:
+```
+npm run dev
+cd src-tauri
+cargo run --no-default-features
+```
+Rollup is swapped for its WebAssembly build (`overrides` in `package.json`) because Windows Smart App Control
+blocks the unsigned native one.

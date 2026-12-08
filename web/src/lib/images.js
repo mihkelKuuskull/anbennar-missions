@@ -1,8 +1,7 @@
 // Image decoding: DDS (DXT1/DXT3/DXT5, uncompressed 24/32-bit), TGA, and browser-native PNG/JPG.
 // Everything is returned as an HTMLCanvasElement so it can be drawn and exported.
-'use strict';
 
-const Images = (() => {
+export const Images = (() => {
   function makeCanvas(w, h, rgba) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;

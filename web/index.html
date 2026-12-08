@@ -4,63 +4,8 @@
 <meta charset="utf-8">
 <title>EU4 Mission Tree Viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header id="topbar">
-  <div class="brand">EU4 Mission Tree Viewer</div>
-  <div class="folders">
-    <button id="btnMod" title="The mod's root folder (the one containing missions/, localisation/ …)">Mod folder…</button>
-    <span id="modName" class="foldername">none</span>
-    <button id="btnVanilla" title="Your Europa Universalis IV install folder, used for vanilla text, icons and scripted effects">EU4 folder…</button>
-    <span id="vanillaName" class="foldername">none</span>
-    <button id="btnLoad" disabled title="Read the folders again (e.g. after editing the mod)">Reload</button>
-  </div>
-  <div class="opts">
-    <label title="Zoom"><input type="range" id="zoom" min="40" max="140" value="100" step="5"></label>
-  </div>
-  <div id="status"></div>
-</header>
-
-<main id="layout">
-  <aside id="sidebar">
-    <input id="search" type="search" placeholder="Search countries…" autocomplete="off">
-    <div id="list"></div>
-  </aside>
-
-  <section id="main">
-    <div id="treeHeader"></div>
-    <div id="treeScroll">
-      <div id="welcome">
-        <h1>EU4 Mission Tree Viewer</h1>
-        <ol>
-          <li>Click <b>Mod folder…</b> and pick the mod's root folder (e.g. <code>Anbennar</code>). Skip this if you only want vanilla missions.</li>
-          <li>EU4 is found automatically through Steam. If not, click <b>EU4 folder…</b> and pick your game install (e.g. <code>Steam/steamapps/common/Europa Universalis IV</code>).</li>
-          <li>Pick a country on the left.</li>
-        </ol>
-        <p>Hover a mission to read its requirements and rewards in plain English. Click it to pin the details on the right. Folders are remembered for next time.</p>
-      </div>
-      <div id="tree" hidden>
-        <svg id="arrows"></svg>
-        <div id="cells"></div>
-      </div>
-    </div>
-  </section>
-
-  <aside id="details" hidden>
-    <button id="closeDetails" title="Close">×</button>
-    <div id="detailsBody"></div>
-  </aside>
-</main>
-
-<div id="tooltip" hidden></div>
-
-<script src="js/parser.js"></script>
-<script src="js/images.js"></script>
-<script src="js/fs.js"></script>
-<script src="js/loc.js"></script>
-<script src="js/data.js"></script>
-<script src="js/describe.js"></script>
-<script src="js/app.js"></script>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>

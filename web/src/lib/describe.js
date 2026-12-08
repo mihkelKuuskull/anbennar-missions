@@ -1,7 +1,9 @@
 // Turns EU4 trigger/effect script into readable English (as HTML lists).
-'use strict';
+import { PDX } from './parser.js';
+import { Loc } from './loc.js';
+import { Data } from './data.js';
 
-const Describe = (() => {
+export const Describe = (() => {
   const esc = s => Loc.esc(s);
   const Y = s => `<span class="y">${s}</span>`;
   const G = s => `<span class="g">${s}</span>`;

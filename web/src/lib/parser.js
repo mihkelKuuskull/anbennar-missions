@@ -4,9 +4,8 @@
 //   op - '=', '<', '>', '<=', '>=', '!=', '?=' or null for bare items
 //   v  - string value, an array of child nodes (block), or null for bare items
 //   s,e - source offsets of the block body (only for blocks), used to re-read raw text
-'use strict';
 
-const PDX = (() => {
+export const PDX = (() => {
   const OPS = ['<=', '>=', '!=', '?=', '==', '=', '<', '>'];
 
   function tokenize(text) {

@@ -1,7 +1,6 @@
 // Localisation: loading English .yml files and turning EU4 formatted text into HTML.
-'use strict';
 
-const Loc = (() => {
+export const Loc = (() => {
   const map = new Map();       // key -> text
   const lower = new Map();     // lowercase key -> key (for case-insensitive lookups)
   let colors = {

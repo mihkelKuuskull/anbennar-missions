@@ -15,8 +15,26 @@ code { font-family: Consolas, monospace; font-size: 12px; background: #0006; pad
 #topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; color: var(--gold); letter-spacing: .3px; }
 .folders, .opts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.foldername { color: var(--dim); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.foldername.set { color: var(--text); }
+.folders { position: relative; }
+.folders > button.open { border-color: var(--accent); }
+#folderPop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 50; width: 560px; max-width: calc(100vw - 24px); padding: 12px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px #000a; }
+.popfoot { display: flex; justify-content: flex-end; margin-top: 8px; }
+.folderrow { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 10px; margin: 6px 0; }
+.folderlabel { color: var(--gold); font-size: 13px; }
+.folderpath { color: var(--dim); font-family: Consolas, monospace; font-size: 12px; background: #0005; border: 1px solid var(--line); border-radius: 4px;
+  padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.folderpath.set { color: var(--text); }
+
+#startup { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: radial-gradient(ellipse at top, #2b2418 0%, #17140f 70%); }
+#startup .card { width: 620px; max-width: 100%; padding: 24px 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 40px #000a; }
+#startup h1 { margin: 0 0 16px; font-size: 20px; color: var(--gold); text-align: center; letter-spacing: .3px; }
+#startup .startstatus { margin: 16px 0 0; min-height: 20px; color: var(--dim); font-size: 13px; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#startup .startstatus.err { color: var(--red); }
+#startup .card > button.primary { display: block; margin: 12px auto 0; }
+.spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .opts label { display: flex; align-items: center; gap: 4px; color: var(--dim); cursor: pointer; }
 #status { margin-left: auto; color: var(--dim); font-size: 13px; }
 
@@ -36,21 +54,21 @@ code { font-family: Consolas, monospace; font-size: 12px; background: #0006; pad
 #treeHeader { padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; min-height: 40px; }
 #treeHeader h2 { margin: 0; font-size: 16px; color: var(--gold); }
 #treeHeader select { background: #0005; color: var(--text); border: 1px solid var(--line); padding: 3px; border-radius: 4px; }
+#treeHeader .origin { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
 #treeScroll { flex: 1; overflow: auto; position: relative;
-  background: radial-gradient(ellipse at top, #2b2418 0%, #17140f 70%); }
+  background: radial-gradient(ellipse at top, #36424c 0%, #252d35 55%, #1b2128 100%); }
 #welcome { max-width: 640px; margin: 60px auto; padding: 24px 30px; background: #0004; border: 1px solid var(--line); border-radius: 8px; }
 #welcome h1 { color: var(--gold); margin-top: 0; }
 #welcome li { margin: 6px 0; }
 
 #tree { position: relative; transform-origin: 0 0; }
 #arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-#arrows path { fill: none; stroke: #a08550; stroke-width: 3; opacity: .75; }
-#arrows path.hl-up { stroke: #ffcc44; opacity: 1; stroke-width: 4; }
-#arrows path.hl-down { stroke: #6ad16a; opacity: 1; stroke-width: 4; }
+/* each arrow is drawn twice: a dark outline (.edge) under the bronze line, like the game */
+#arrows path { fill: none; stroke: #b48d55; stroke-width: 3; stroke-linejoin: round; }
+#arrows path.edge { stroke: #0009; stroke-width: 5.5; }
+#arrows path.hl-up:not(.edge) { stroke: #ffcc44; }
+#arrows path.hl-down:not(.edge) { stroke: #6ad16a; }
 #arrows path.dim { opacity: .2; }
-.colhead { position: absolute; top: 6px; height: 40px; text-align: center; font-size: 12px; color: var(--gold); padding: 2px 4px; overflow: hidden; cursor: help; }
-.colhead .slot { display: block; color: var(--dim); font-size: 11px; }
-.colhead.generic { color: #b7c8d9; }
 
 .mission { position: absolute; width: 103px; height: 123px; cursor: pointer; transition: filter .12s, transform .12s; }
 .mission .icon { position: absolute; left: 22px; top: 20px; width: 59px; height: 63px; }
@@ -58,7 +76,7 @@ code { font-family: Consolas, monospace; font-size: 12px; background: #0006; pad
 .mission .trig { position: absolute; left: 0; top: 7px; width: 33px; height: 33px; }
 .mission .eff { position: absolute; left: 70px; top: 7px; width: 33px; height: 33px; }
 .mission .title { position: absolute; left: 4px; top: 84px; width: 96px; height: 38px; display: flex; align-items: center; justify-content: center;
-  text-align: center; font-size: 11px; font-weight: 700; color: #fff; line-height: 1.12; text-shadow: 0 1px 2px #000, 0 0 3px #000; overflow: hidden; }
+  text-align: center; font: 600 11.5px/1.1 "Palatino Linotype", "Book Antiqua", Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; overflow: hidden; }
 .mission.noframe { background: linear-gradient(#3a3020, #241d13); border: 2px solid #7a6235; border-radius: 6px; }
 .mission:hover { filter: brightness(1.2); transform: scale(1.04); z-index: 3; }
 .mission.selected { filter: drop-shadow(0 0 6px #ffd24a) drop-shadow(0 0 3px #ffd24a); z-index: 2; }

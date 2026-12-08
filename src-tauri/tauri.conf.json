@@ -4,7 +4,8 @@
   "version": "1.0.3",
   "identifier": "com.eu4missionviewer.app",
   "build": {
-    "frontendDist": "../web"
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5173"
   },
   "app": {
     "withGlobalTauri": true,

@@ -65,9 +65,8 @@ fn folder_exists(path: String) -> bool {
     Path::new(&path).is_dir()
 }
 
-/// Find the EU4 install through Steam (registry + library folders).
-#[tauri::command]
-fn detect_eu4() -> Option<String> {
+/// Steam install folders plus every library folder listed in libraryfolders.vdf.
+fn steam_libraries() -> Vec<PathBuf> {
     let mut steam_roots: Vec<PathBuf> = Vec::new();
     #[cfg(windows)]
     {
@@ -101,15 +100,67 @@ fn detect_eu4() -> Option<String> {
         }
     }
     libraries
+}
+
+/// The first candidate folder that has `marker` as a subfolder.
+fn first_with(candidates: impl IntoIterator<Item = PathBuf>, marker: &str) -> Option<String> {
+    candidates
         .into_iter()
-        .map(|l| l.join("steamapps").join("common").join("Europa Universalis IV"))
-        .find(|p| p.join("localisation").is_dir())
+        .find(|p| p.join(marker).is_dir())
         .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Find the EU4 install through Steam (registry + library folders).
+#[tauri::command]
+fn detect_eu4() -> Option<String> {
+    first_with(
+        steam_libraries().into_iter().map(|l| l.join("steamapps").join("common").join("Europa Universalis IV")),
+        "localisation",
+    )
+}
+
+/// Steam Workshop id of "Anbennar: A Fantasy Total Conversion" (EU4's app id is 236850).
+const ANBENNAR_WORKSHOP_ID: &str = "1385440355";
+
+/// Find Anbennar: the Steam Workshop download first, then any launcher descriptor in
+/// Documents/Paradox Interactive/Europa Universalis IV/mod whose name starts with "Anbennar".
+#[tauri::command]
+fn detect_anbennar() -> Option<String> {
+    let workshop = steam_libraries().into_iter().map(|l| {
+        l.join("steamapps").join("workshop").join("content").join("236850").join(ANBENNAR_WORKSHOP_ID)
+    });
+    if let Some(p) = first_with(workshop, "missions") {
+        return Some(p);
+    }
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
+    let mod_dir = PathBuf::from(home).join("Documents/Paradox Interactive/Europa Universalis IV/mod");
+    let mut found = Vec::new();
+    for entry in fs::read_dir(mod_dir).ok()?.flatten() {
+        let Ok(text) = fs::read_to_string(entry.path()) else { continue };
+        // `key = "value"` lines of the .mod descriptor
+        let field = |key: &str| {
+            text.lines()
+                .filter_map(|l| l.trim().strip_prefix(key)?.trim_start().strip_prefix('='))
+                .map(|v| v.trim().trim_matches('"').to_string())
+                .next()
+        };
+        if field("name").is_some_and(|n| n.to_lowercase().starts_with("anbennar")) {
+            found.extend(field("path").map(PathBuf::from));
+        }
+    }
+    first_with(found, "missions")
 }
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![list_files, read_file, pick_folder, folder_exists, detect_eu4])
+        .invoke_handler(tauri::generate_handler![
+            list_files,
+            read_file,
+            pick_folder,
+            folder_exists,
+            detect_eu4,
+            detect_anbennar
+        ])
         .run(tauri::generate_context!())
         .expect("error while running EU4 Mission Tree Viewer");
 }

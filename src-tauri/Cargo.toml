@@ -15,8 +15,9 @@ rfd = "0.15"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
 
-# Embeds ../web into the exe, so a plain `cargo build --release` gives the finished app
-# (no separate Tauri CLI needed).
+# Embeds ../dist (the built frontend: run `npm run build` first) into the exe,
+# so `cargo build --release` gives the finished app (no separate Tauri CLI needed).
+# `cargo run --no-default-features` loads the Vite dev server instead (`npm run dev`).
 [features]
 default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]

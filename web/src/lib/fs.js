@@ -1,8 +1,7 @@
 // Folder access: the Rust side of the app (src-tauri/src/main.rs) lists and reads files.
 // All paths are relative to the picked folder and use '/'.
-'use strict';
 
-class AppFS {
+export class AppFS {
   constructor(root) {
     this.root = root;
     this.name = root.replace(/[\\/]+$/, '').split(/[\\/]/).pop();

@@ -54,6 +54,11 @@ code { font-family: Consolas, monospace; font-size: 12px; background: #0006; pad
 #treeHeader { padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; min-height: 40px; }
 #treeHeader h2 { margin: 0; font-size: 16px; color: var(--gold); }
 #treeHeader select { background: #0005; color: var(--text); border: 1px solid var(--line); padding: 3px; border-radius: 4px; }
+#treeHeader .needs { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 13px; }
+#treeHeader .chip { padding: 1px 7px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); background: #0005; cursor: default; white-space: nowrap; }
+#treeHeader .chip b { margin-left: 4px; color: var(--gold); }
+#treeHeader .chip.school { border-color: #5b4b8a; color: #cdbdf5; }
+#treeHeader .chip.artifice { border-color: #8a6a3a; color: #f0c88a; }
 #treeHeader .origin { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
 #treeScroll { flex: 1; overflow: auto; position: relative;
   background: radial-gradient(ellipse at top, #36424c 0%, #252d35 55%, #1b2128 100%); }

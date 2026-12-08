@@ -34,6 +34,66 @@ export const countryName = t => Loc.plain(Loc.raw(t) || t);
 export const missionTitle = m => Loc.plain(Loc.raw(m.name + '_title') || Describe.humanize(m.name));
 export const missionTitleHTML = m => Loc.format(Loc.raw(m.name + '_title') || Describe.humanize(m.name));
 
+// ---------- magic schools and artificery (Anbennar) ----------
+export const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation'];
+// The mastery names the game shows for school levels 0-3, with the text colour code it uses for each
+export const SCHOOL_LEVELS = [['Novice', 'g'], ['Proficient', 'Z'], ['Renowned', 's'], ['Legendary', 'y']];
+const schoolLevelRe = new RegExp(`^is_(ruler|overall|estate|heir|consort)_(${SCHOOLS.join('|')})_level_(\\d)(_minimum)?$`);
+// Triggers that need artificery to be running
+const artificeTriggerRe = /^(num_artifice_inventions_discovered|artifice_has_num_inventions_active|unlocked_artifice_invention_\w+)$/;
+const NEGATE = new Set(['NOT', 'NOR']);
+const CONDITIONAL = new Set(['if', 'else_if', 'else', 'trigger_switch']);
+
+/**
+ * What a set of series asks for in magic and artificery, read from mission triggers and effects.
+ * schools: school -> { level (highest asked: 0 Novice … 3 Legendary, -1 if not given), missions: [name…] }
+ * artificery: { unlocks: [name…] (rewards that start artificery), requires: [name…] (need it unconditionally) }
+ * Negated checks and `if` limits are skipped. Magic checks inside an `if` still count (the mage
+ * branch of a mission), artificery ones don't (most are "if you have artificers, also…").
+ */
+export function magicNeeds(series) {
+  const schools = new Map(), unlocks = new Set(), requires = new Set();
+  const addSchool = (school, level, m) => {
+    const s = schools.get(school) || schools.set(school, { level: -1, missions: [] }).get(school);
+    s.level = Math.max(s.level, level);
+    if (!s.missions.includes(m.name)) s.missions.push(m.name);
+  };
+  function walkTrigger(block, m, conditional) {
+    if (!Array.isArray(block)) return;
+    for (const n of block) {
+      if (NEGATE.has(n.k) || n.k === 'limit') continue;
+      const lv = typeof n.k === 'string' && n.k.match(schoolLevelRe);
+      if (lv && n.v === 'yes') addSchool(lv[2], +lv[3], m);
+      else if (Array.isArray(n.v) && /school|spell/.test(n.k)) {
+        const sc = n.v.find(c => c.k === 'school');
+        if (sc && SCHOOLS.includes(sc.v)) addSchool(sc.v, -1, m);
+      }
+      if (!conditional) {
+        if (artificeTriggerRe.test(n.k)) requires.add(m.name);
+        else if (n.k === 'has_estate' && n.v === 'estate_artificers') requires.add(m.name);
+        else if (n.k === 'has_country_flag' && (n.v === 'artificery_unlocked' || n.v === 'magic_artificery_artificery_only')) requires.add(m.name);
+        else if (/^estate_(loyalty|influence)$/.test(n.k) && Array.isArray(n.v) && n.v.some(c => c.k === 'estate' && c.v === 'estate_artificers')) requires.add(m.name);
+      }
+      if (Array.isArray(n.v)) walkTrigger(n.v, m, conditional || CONDITIONAL.has(n.k));
+    }
+  }
+  function walkEffect(block, m) {
+    if (!Array.isArray(block)) return;
+    for (const n of block) {
+      if (n.k === 'limit') continue;
+      if (n.k === 'unlock_artificery' && n.v === 'yes') unlocks.add(m.name);
+      else if (n.k === 'id' && typeof n.v === 'string' && /^magic_artificery_setup\./.test(n.v)) unlocks.add(m.name);
+      if (Array.isArray(n.v)) walkEffect(n.v, m);
+    }
+  }
+  for (const s of series) for (const m of s.missions) {
+    walkTrigger(m.trigger, m, false);
+    walkEffect(m.effect, m);
+  }
+  const sorted = new Map([...schools].sort((a, b) => SCHOOLS.indexOf(a[0]) - SCHOOLS.indexOf(b[0])));
+  return { schools: sorted, artificery: { unlocks: [...unlocks], requires: [...requires] } };
+}
+
 // ---------- the mission graph ----------
 export function ancestors(name, acc = new Set()) {
   const m = Data.missionIndex.get(name);

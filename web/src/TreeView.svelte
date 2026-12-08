@@ -2,7 +2,8 @@
 <script>
   import { Data } from './lib/data.js';
   import { iconSpriteName } from './lib/sprites.js';
-  import { countryName, missionTitle, ancestors, descendants, missionTooltip } from './lib/missions.js';
+  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS } from './lib/missions.js';
+  import { Loc } from './lib/loc.js';
   import Sprite from './Sprite.svelte';
 
   let { tag, series, shown, selected, zoom, chrome, origins = [], origin = null, hasBase = false, onorigin,
@@ -85,6 +86,18 @@
   const flag = $derived.by(() => { void series; return Data.texture(`gfx/flags/${tag}.tga`).then(c => c ? c.toDataURL() : null); });
   const z = $derived((+zoom || 100) / 100);
 
+  // magic schools and artificery the shown missions ask for, as header chips
+  const magic = $derived(magicNeeds(series));
+  const titles = names => names.map(n => '• ' + (Data.missionIndex.has(n) ? missionTitle(Data.missionIndex.get(n)) : n)).join('\n');
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  const artificeTip = $derived.by(() => {
+    const { unlocks, requires } = magic.artificery;
+    let t = '';
+    if (unlocks.length) t += 'Unlocked by:\n' + titles(unlocks);
+    if (requires.length) t += (t ? '\n\n' : '') + 'Needed by:\n' + titles(requires);
+    return t;
+  });
+
   // highlighting: what the selected mission needs (anc) and what it unlocks (des)
   const anc = $derived(selected ? ancestors(selected) : new Set());
   const des = $derived(selected ? descendants(selected) : new Set());
@@ -127,6 +140,18 @@
       <span id="flag">{#await flag then u}{#if u}<img src={u} alt="" style="height: 28px">{/if}{/await}</span>
       <h2>{countryName(tag)}</h2>
       <span class="dim">{tag}</span>
+      {#if magic.schools.size}
+        <span class="needs">
+          <span class="dim">Magic</span>
+          {#each [...magic.schools] as [school, n] (school)}
+            {@const lv = SCHOOL_LEVELS[n.level]}
+            <span class="chip school" title="{lv ? `${lv[0]} ` : ''}{cap(school)} is needed by:{'\n'}{titles(n.missions)}">{cap(school)}{#if lv}<b>{@html Loc.format(`§${lv[1]}${lv[0]}§!`)}</b>{/if}</span>
+          {/each}
+        </span>
+      {/if}
+      {#if artificeTip}
+        <span class="chip artifice" title={artificeTip}>Artificery</span>
+      {/if}
       {#if origins.length}
         <label class="origin" title="Formed nations keep some missions of the country they were formed from">
           Formed from

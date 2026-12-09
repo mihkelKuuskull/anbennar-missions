@@ -13,7 +13,9 @@
 
   // New content: fill in icons, then mark it if it's cut off at the bottom
   $effect(() => {
-    if (!el || !tip) return;
+    if (!el || !tip) {
+      return;
+    }
     void tip.html;
     hydrateIcons(el);
     clipped = false;
@@ -23,13 +25,21 @@
 
   // Mouse moved (or content changed size): place it next to the cursor
   $effect(() => {
-    if (!el || !tip) return;
+    if (!el || !tip) {
+      return;
+    }
     void tip.html;
     const pad = 16, w = el.offsetWidth, h = el.offsetHeight;
     let x = tip.x + pad, y = tip.y + pad;
-    if (x + w > innerWidth - 8) x = tip.x - w - pad;
-    if (x < 8) x = 8;
-    if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+    if (x + w > innerWidth - 8) {
+      x = tip.x - w - pad;
+    }
+    if (x < 8) {
+      x = 8;
+    }
+    if (y + h > innerHeight - 8) {
+      y = Math.max(8, innerHeight - h - 8);
+    }
     left = x; top = y;
   });
 </script>

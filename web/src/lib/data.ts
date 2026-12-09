@@ -80,14 +80,20 @@ function isReplaced(dir: string) {
 async function layered(dir: string, ext: string): Promise<LayeredFile[]> {
   const out = new Map<string, LayeredFile>();
   const add = async (fs: AppFS | null, src: Source) => {
-    if (!fs) return;
+    if (!fs) {
+      return;
+    }
     const files = await fs.list(dir);
     for (const p of files) {
-      if (ext && !p.toLowerCase().endsWith(ext)) continue;
+      if (ext && !p.toLowerCase().endsWith(ext)) {
+        continue;
+      }
       out.set(p.toLowerCase(), { path: p, fs, src });
     }
   };
-  if (!(Data.mod && isReplaced(dir))) await add(Data.vanilla, 'vanilla');
+  if (!(Data.mod && isReplaced(dir))) {
+    await add(Data.vanilla, 'vanilla');
+  }
   await add(Data.mod, 'mod');
   return [...out.values()].sort((a, b) => a.path.toLowerCase() < b.path.toLowerCase() ? -1 : 1);
 }
@@ -99,10 +105,14 @@ async function readText(fs: AppFS, path: string): Promise<string> {
 
 async function readModDescriptor() {
   Data.replacePaths = [];
-  if (!Data.mod) return;
+  if (!Data.mod) {
+    return;
+  }
   const top = await Data.mod.list('', false);
   const desc = top.find(p => p.toLowerCase() === 'descriptor.mod') || top.find(p => p.toLowerCase().endsWith('.mod'));
-  if (!desc) return;
+  if (!desc) {
+    return;
+  }
   const ast = PDX.parse(await readText(Data.mod, desc));
   Data.replacePaths = PDX.getAll(ast, 'replace_path').map(String);
   const name = PDX.get(ast, 'name');
@@ -113,7 +123,9 @@ async function loadLocalisation(progress: Progress) {
   Loc.clear();
   const jobs: { fs: AppFS; path: string; prio: number }[] = [];
   const collect = async (fs: AppFS | null, base: number) => {
-    if (!fs) return;
+    if (!fs) {
+      return;
+    }
     const files = (await fs.list('localisation')).filter(p => /l_english\.yml$/i.test(p));
     for (const p of files) {
       const replace = /\/replace\//i.test(p);
@@ -149,10 +161,14 @@ async function loadSprites(progress: Progress) {
       const body = m[1];
       const nm = body.match(/\bname\s*=\s*"?([^"\s}]+)"?/);
       const tx = body.match(/\btexture[Ff]ile\s*=\s*"?([^"\n}]+?)"?\s*(?:\n|$|})/);
-      if (!nm || !tx) continue;
+      if (!nm || !tx) {
+        continue;
+      }
       const fr = body.match(/\bnoOfFrames\s*=\s*(\d+)/i);
       const prev = Data.sprites.get(nm[1]);
-      if (prev && prev.src === 'mod' && f.src === 'vanilla') continue;
+      if (prev && prev.src === 'mod' && f.src === 'vanilla') {
+        continue;
+      }
       Data.sprites.set(nm[1], { tex: tx[1].trim().replace(/\/\//g, '/').replace(/\\/g, '/'), frames: fr ? +fr[1] : 1, src: f.src });
     }
     if (/core\.gfx$/i.test(f.path)) {
@@ -161,7 +177,9 @@ async function loadSprites(progress: Progress) {
         const cols: Record<string, string> = {};
         const re2 = /\b([A-Za-z0-9])\s*=\s*\{\s*(\d+)\s+(\d+)\s+(\d+)\s*\}/g;
         let c: RegExpExecArray | null;
-        while ((c = re2.exec(tc[1]))) cols[c[1]] = `rgb(${c[2]},${c[3]},${c[4]})`;
+        while ((c = re2.exec(tc[1]))) {
+          cols[c[1]] = `rgb(${c[2]},${c[3]},${c[4]})`;
+        }
         // keep readable defaults for colours that are near-invisible on dark backgrounds
         delete cols.B; delete cols.b; delete cols.P;
         Loc.setColors(cols);
@@ -179,7 +197,9 @@ async function loadScripted(dir: string, target: Map<string, ScriptedDef>) {
     let ast;
     try { ast = PDX.parse(text); } catch (e) { console.warn('parse', f.path, e); continue; }
     for (const n of ast) {
-      if (Array.isArray(n.v)) target.set(n.k, { text: text.slice(n.s, n.e), file: f.path, block: n.v });
+      if (Array.isArray(n.v)) {
+        target.set(n.k, { text: text.slice(n.s, n.e), file: f.path, block: n.v });
+      }
     }
   }
 }
@@ -189,7 +209,11 @@ async function loadModifiers() {
   for (const dir of ['common/event_modifiers', 'common/province_triggered_modifiers', 'common/triggered_modifiers']) {
     for (const f of await layered(dir, '.txt')) {
       const ast = PDX.parse(await readText(f.fs, f.path));
-      for (const n of ast) if (Array.isArray(n.v)) Data.modifiers.set(n.k, n.v);
+      for (const n of ast) {
+        if (Array.isArray(n.v)) {
+          Data.modifiers.set(n.k, n.v);
+        }
+      }
     }
   }
 }
@@ -198,11 +222,22 @@ async function loadMapKeys() {
   const keysOf = async (path: string, set: Set<string>) => {
     set.clear();
     for (const fs of [Data.vanilla, Data.mod]) {
-      if (!fs) continue;
+      if (!fs) {
+        continue;
+      }
       const t = await readText(fs, path).catch(() => '');
-      if (!t) continue;
-      if (fs === Data.mod) set.clear(); // mod map files replace vanilla ones
-      for (const n of PDX.parse(t)) if (n.op) set.add(n.k);
+      if (!t) {
+        continue;
+      }
+      // mod map files replace vanilla ones
+      if (fs === Data.mod) {
+        set.clear();
+      }
+      for (const n of PDX.parse(t)) {
+        if (n.op) {
+          set.add(n.k);
+        }
+      }
     }
   };
   await keysOf('map/area.txt', Data.areas);
@@ -212,30 +247,54 @@ async function loadMapKeys() {
   await keysOf('map/continent.txt', Data.continents);
   Data.tradenodes.clear();
   for (const f of await layered('common/tradenodes', '.txt')) {
-    for (const n of PDX.parse(await readText(f.fs, f.path))) if (n.op) Data.tradenodes.add(n.k);
+    for (const n of PDX.parse(await readText(f.fs, f.path))) {
+      if (n.op) {
+        Data.tradenodes.add(n.k);
+      }
+    }
   }
   Data.advisorTypes.clear();
   for (const f of await layered('common/advisortypes', '.txt')) {
-    for (const n of PDX.parse(await readText(f.fs, f.path))) if (n.op && Array.isArray(n.v)) Data.advisorTypes.set(n.k, n.v);
+    for (const n of PDX.parse(await readText(f.fs, f.path))) {
+      if (n.op && Array.isArray(n.v)) {
+        Data.advisorTypes.set(n.k, n.v);
+      }
+    }
   }
   Data.reforms.clear();
   for (const f of await layered('common/government_reforms', '.txt')) {
-    for (const n of PDX.parse(await readText(f.fs, f.path))) if (n.op && Array.isArray(n.v)) Data.reforms.set(n.k, n.v);
+    for (const n of PDX.parse(await readText(f.fs, f.path))) {
+      if (n.op && Array.isArray(n.v)) {
+        Data.reforms.set(n.k, n.v);
+      }
+    }
   }
   Data.reformTiers.clear();
   for (const f of await layered('common/governments', '.txt')) {
     for (const gov of PDX.parse(await readText(f.fs, f.path))) {
       const levels = Array.isArray(gov.v) ? PDX.get(gov.v, 'reform_levels') : undefined;
-      if (!Array.isArray(levels)) continue;
+      if (!Array.isArray(levels)) {
+        continue;
+      }
       levels.filter(l => Array.isArray(l.v)).forEach((level, i) => {
-        const reforms = PDX.get(level.v as Block, 'reforms');
-        if (Array.isArray(reforms)) for (const r of reforms) if (!Data.reformTiers.has(r.k)) Data.reformTiers.set(r.k, i + 1);
+        const reforms = PDX.get(level.v, 'reforms');
+        if (Array.isArray(reforms)) {
+          for (const r of reforms) {
+            if (!Data.reformTiers.has(r.k)) {
+              Data.reformTiers.set(r.k, i + 1);
+            }
+          }
+        }
       });
     }
   }
   Data.colonialRegions.clear();
   for (const f of await layered('common/colonial_regions', '.txt')) {
-    for (const n of PDX.parse(await readText(f.fs, f.path))) if (n.op) Data.colonialRegions.add(n.k);
+    for (const n of PDX.parse(await readText(f.fs, f.path))) {
+      if (n.op) {
+        Data.colonialRegions.add(n.k);
+      }
+    }
   }
 }
 
@@ -249,13 +308,15 @@ async function loadEvents(progress: Progress) {
     const texts = await Promise.all(batch.map(f => readText(f.fs, f.path)));
     texts.forEach((t, k) => {
       // light scan: id = X ... title = Y (title normally follows id within a few lines)
-      const re = /\bid\s*=\s*"?([\w.\-]+)"?/g;
+      const re = /\bid\s*=\s*"?([\w.-]+)"?/g;
       let m: RegExpExecArray | null;
       while ((m = re.exec(t))) {
         const after = t.slice(m.index, m.index + 600);
-        const tt = after.match(/\btitle\s*=\s*"?([\w.\-]+)"?/);
-        const dd = after.match(/\bdesc\s*=\s*"?([\w.\-]+)"?/);
-        if (tt && !Data.events.has(m[1])) Data.events.set(m[1], { title: tt[1], desc: dd ? dd[1] : null, file: batch[k].path });
+        const tt = after.match(/\btitle\s*=\s*"?([\w.-]+)"?/);
+        const dd = after.match(/\bdesc\s*=\s*"?([\w.-]+)"?/);
+        if (tt && !Data.events.has(m[1])) {
+          Data.events.set(m[1], { title: tt[1], desc: dd ? dd[1] : null, file: batch[k].path });
+        }
       }
     });
     done += batch.length;
@@ -269,19 +330,33 @@ function parseMissionFile(text: string): Series[] {
   const ast = PDX.parse(text);
   const series: Series[] = [];
   for (const n of ast) {
-    if (!Array.isArray(n.v)) continue;
+    if (!Array.isArray(n.v)) {
+      continue;
+    }
     const s: Series = {
       name: n.k, slot: 1, generic: false, ai: true, hasShield: false,
       potential: null, potentialTags: [], tagOrigins: new Map(), missions: [], raw: text.slice(n.s, n.e), file: null,
     };
     let lastPos = 0;
     for (const c of n.v) {
-      if (c.k === 'slot') s.slot = parseInt(String(c.v)) || 1;
-      else if (c.k === 'generic') s.generic = c.v === 'yes';
-      else if (c.k === 'ai') s.ai = c.v !== 'no';
-      else if (c.k === 'has_country_shield') s.hasShield = c.v === 'yes';
-      else if (c.k === 'potential') s.potential = c.v;
-      else if (c.k === 'potential_on_load') s.potentialOnLoad = c.v;
+      if (c.k === 'slot') {
+        s.slot = parseInt(String(c.v)) || 1;
+      }
+      else if (c.k === 'generic') {
+        s.generic = c.v === 'yes';
+      }
+      else if (c.k === 'ai') {
+        s.ai = c.v !== 'no';
+      }
+      else if (c.k === 'has_country_shield') {
+        s.hasShield = c.v === 'yes';
+      }
+      else if (c.k === 'potential') {
+        s.potential = c.v;
+      }
+      else if (c.k === 'potential_on_load') {
+        s.potentialOnLoad = c.v;
+      }
       else if (Array.isArray(c.v)) {
         const m: Mission = {
           name: c.k, icon: PDX.get(c.v, 'icon'), position: 0,
@@ -294,7 +369,9 @@ function parseMissionFile(text: string): Series[] {
         m.position = pos != null && /^\d+$/.test(String(pos)) ? parseInt(String(pos)) : lastPos + 1;
         lastPos = m.position;
         const req = PDX.get(c.v, 'required_missions');
-        if (Array.isArray(req)) m.required = PDX.bareValues(req);
+        if (Array.isArray(req)) {
+          m.required = PDX.bareValues(req);
+        }
         s.missions.push(m);
       }
     }
@@ -314,9 +391,13 @@ function extractTagOrigins(block: MaybeBlock): TagOrigins {
   const out: TagOrigins = new Map();
   const always = (t: string) => out.set(t, null);
   const fromOrigin = (t: string, origins: string[]) => {
-    if (out.has(t) && out.get(t) === null) return;
+    if (out.has(t) && out.get(t) === null) {
+      return;
+    }
     const set = out.get(t) || new Set();
-    for (const o of origins) set.add(o);
+    for (const o of origins) {
+      set.add(o);
+    }
     out.set(t, set);
   };
   const str = (n: PNode): n is StrNode => typeof n.v === 'string';
@@ -324,21 +405,36 @@ function extractTagOrigins(block: MaybeBlock): TagOrigins {
     const tags = isAnd ? b.filter((n): n is StrNode => n.k === 'tag' && str(n)).map(n => n.v) : [];
     // was_tag = X directly, or OR = { was_tag = X was_tag = Y } holding nothing else
     const origins: string[] = [];
-    if (tags.length) for (const n of b) {
-      if (n.k === 'was_tag' && str(n)) origins.push(n.v);
-      else if (n.k === 'OR' && Array.isArray(n.v) && n.v.length && n.v.every(c => c.k === 'was_tag' && str(c))) origins.push(...n.v.map(c => c.v as string));
+    if (tags.length) {
+      for (const n of b) {
+        if (n.k === 'was_tag' && str(n)) {
+          origins.push(n.v);
+        }
+        else if (n.k === 'OR' && Array.isArray(n.v) && n.v.length && n.v.every(c => c.k === 'was_tag' && str(c))) {
+          origins.push(...n.v.map(c => c.v as string));
+        }
+      }
     }
     for (const n of b) {
       if (str(n) && (n.k === 'tag' || n.k === 'was_tag' || n.k === 'is_or_was_tag')) {
-        if (origins.length && n.k === 'tag') fromOrigin(n.v, origins);
-        else if (!(origins.length && n.k === 'was_tag')) always(n.v);
+        if (origins.length && n.k === 'tag') {
+          fromOrigin(n.v, origins);
+        }
+        else if (!(origins.length && n.k === 'was_tag')) {
+          always(n.v);
+        }
       } else if (Array.isArray(n.v) && n.k !== 'NOT' && n.k !== 'NOR') {
-        if (origins.length && n.k === 'OR' && n.v.every(c => c.k === 'was_tag')) continue; // already read as origins
+        // already read as origins
+        if (origins.length && n.k === 'OR' && n.v.every(c => c.k === 'was_tag')) {
+          continue;
+        }
         walk(n.v, n.k === 'AND');
       }
     }
   }
-  if (Array.isArray(block)) walk(block, true);
+  if (Array.isArray(block)) {
+    walk(block, true);
+  }
   return out;
 }
 
@@ -356,22 +452,37 @@ async function loadMissions(progress: Progress) {
     Data.missionFiles.push(mf);
     for (const s of series) {
       s.file = mf;
-      for (const m of s.missions) if (!Data.missionIndex.has(m.name)) Data.missionIndex.set(m.name, m);
+      for (const m of s.missions) {
+        if (!Data.missionIndex.has(m.name)) {
+          Data.missionIndex.set(m.name, m);
+        }
+      }
     }
-    if (++done % 20 === 0) { progress(`Missions ${done}/${files.length}`); await yieldUI(); }
+    if (++done % 20 === 0) {
+      progress(`Missions ${done}/${files.length}`);
+      await yieldUI();
+    }
   }
 }
 
 // ---- images ----
 async function resolveTexture(tex: string): Promise<{ buf: ArrayBuffer; path: string } | null> {
   for (const fs of [Data.mod, Data.vanilla]) {
-    if (!fs) continue;
+    if (!fs) {
+      continue;
+    }
     const tryPaths = [tex];
     const base = tex.replace(/\.[^./]+$/, '');
-    for (const e of ['.dds', '.tga', '.png']) if (!tex.toLowerCase().endsWith(e)) tryPaths.push(base + e);
+    for (const e of ['.dds', '.tga', '.png']) {
+      if (!tex.toLowerCase().endsWith(e)) {
+        tryPaths.push(base + e);
+      }
+    }
     for (const p of tryPaths) {
       const b = await fs.readBytes(p).catch(() => null);
-      if (b) return { buf: b, path: p };
+      if (b) {
+        return { buf: b, path: p };
+      }
     }
   }
   return null;
@@ -381,12 +492,18 @@ async function resolveTexture(tex: string): Promise<{ buf: ArrayBuffer; path: st
 function sprite(name: string, frameIndex = 0): Promise<HTMLCanvasElement | null> {
   const key = name + '#' + frameIndex;
   const hit = Data.imageCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    return hit;
+  }
   const p = (async () => {
     const sp = Data.sprites.get(name);
-    if (!sp) return null;
+    if (!sp) {
+      return null;
+    }
     const full = await texture(sp.tex);
-    if (!full) return null;
+    if (!full) {
+      return null;
+    }
     return Images.frame(full, frameIndex, sp.frames);
   })();
   Data.imageCache.set(key, p);
@@ -396,10 +513,14 @@ function sprite(name: string, frameIndex = 0): Promise<HTMLCanvasElement | null>
 function texture(tex: string): Promise<HTMLCanvasElement | null> {
   const key = 'tex:' + tex.toLowerCase();
   const hit = Data.imageCache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    return hit;
+  }
   const p = (async () => {
     const r = await resolveTexture(tex);
-    if (!r) return null;
+    if (!r) {
+      return null;
+    }
     try { return await Images.decode(r.buf, r.path); } catch (e) { console.warn('image', tex, e); return null; }
   })();
   Data.imageCache.set(key, p);

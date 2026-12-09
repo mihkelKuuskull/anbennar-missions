@@ -43,10 +43,14 @@
   // series already uses, it is moved down below them instead of overlapping.
   function layout(series: Series[]) {
     const maxSlot = Math.max(1, ...series.map(s => s.slot));
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
     const used = new Map<number, Set<number>>(); // slot -> occupied rows
     const items: Item[] = [];
     for (const s of series) {
-      if (!s.missions.length) continue;
+      if (!s.missions.length) {
+        continue;
+      }
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
       const rows = used.get(s.slot) || new Set();
       used.set(s.slot, rows);
       const collides = s.missions.some(m => rows.has(m.position));
@@ -71,6 +75,7 @@
   function routeArrows(items: Item[], byName: Map<string, Item>) {
     const list = items.flatMap(it => it.m.required.filter(r => byName.has(r))
       .map((r): Edge => ({ a: byName.get(r)!, b: it, from: r, to: it.m.name, port: 0, x1: 0, x2: 0 })));
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
     const outs = new Map<string, Edge[]>(), ins = new Map<string, Edge[]>();
     for (const e of list) {
       (outs.get(e.from) || outs.set(e.from, []).get(e.from)!).push(e);
@@ -85,17 +90,27 @@
     for (const es of outs.values()) {
       es.sort((p, q) => p.b.x - q.b.x || p.b.y - q.b.y);
       ports(es, e => e.a, e => e.b);
-      for (const e of es) e.x1 = e.a.x + MID + e.port;
+      for (const e of es) {
+        e.x1 = e.a.x + MID + e.port;
+      }
     }
     for (const es of ins.values()) {
       es.sort((p, q) => p.a.x - q.a.x || p.a.y - q.a.y);
       ports(es, e => e.b, e => e.a);
-      for (const e of es) e.x2 = e.b.x + MID + e.port;
+      for (const e of es) {
+        e.x2 = e.b.x + MID + e.port;
+      }
     }
     // Straight down within a column: keep the line straight when one end has only this arrow
-    for (const e of list) if (e.a.x === e.b.x) {
-      if (ins.get(e.to)!.length === 1) e.x2 = e.x1;
-      else if (outs.get(e.from)!.length === 1) e.x1 = e.x2;
+    for (const e of list) {
+      if (e.a.x === e.b.x) {
+        if (ins.get(e.to)!.length === 1) {
+          e.x2 = e.x1;
+        }
+        else if (outs.get(e.from)!.length === 1) {
+          e.x1 = e.x2;
+        }
+      }
     }
     return list.map(e => {
       const y1 = e.a.y + 123, y2 = e.b.y - 2;
@@ -121,8 +136,12 @@
   const artificeTip = $derived.by(() => {
     const { unlocks, requires } = magic.artificery;
     let t = '';
-    if (unlocks.length) t += 'Unlocked by:\n' + titles(unlocks);
-    if (requires.length) t += (t ? '\n\n' : '') + 'Needed by:\n' + titles(requires);
+    if (unlocks.length) {
+      t += 'Unlocked by:\n' + titles(unlocks);
+    }
+    if (requires.length) {
+      t += (t ? '\n\n' : '') + 'Needed by:\n' + titles(requires);
+    }
     return t;
   });
 
@@ -130,9 +149,15 @@
   const anc = $derived(selected ? ancestors(selected) : new Set<string>());
   const des = $derived(selected ? descendants(selected) : new Set<string>());
   function arrowClass({ from, to }: { from: string; to: string }) {
-    if (!selected) return undefined;
-    if ((to === selected || anc.has(to)) && anc.has(from)) return 'hl-up';
-    if ((from === selected || des.has(from)) && des.has(to)) return 'hl-down';
+    if (!selected) {
+      return undefined;
+    }
+    if ((to === selected || anc.has(to)) && anc.has(from)) {
+      return 'hl-up';
+    }
+    if ((from === selected || des.has(from)) && des.has(to)) {
+      return 'hl-down';
+    }
     return 'dim';
   }
 
@@ -144,24 +169,35 @@
   function onmouseover(e: MouseEvent) {
     const el = cellOf(e);
     const it = el && byName.get(el.dataset.m ?? '');
-    if (!el || !it) return;
+    if (!el || !it) {
+      return;
+    }
     const part = ((e.target as HTMLElement).dataset.part || null) as 'trigger' | 'effect' | null;
     const key = el.dataset.m + '|' + part;
-    if (tipFor === key) return;
+    if (tipFor === key) {
+      return;
+    }
     tipFor = key;
     ontip(missionTooltip(it.m, part, n => shown.has(n)), e);
   }
   function onmouseout(e: MouseEvent) {
     const to = e.relatedTarget as Element | null;
-    if (to && to.closest && to.closest('.mission')) return;
+    if (to && to.closest && to.closest('.mission')) {
+      return;
+    }
     hideTip();
   }
   function onclick(e: MouseEvent) {
     const el = cellOf(e);
-    if (el) { hideTip(); onselect(el.dataset.m ?? ''); }
+    if (el) {
+      hideTip();
+      onselect(el.dataset.m ?? '');
+    }
   }
   function onbackgroundclick(e: MouseEvent) {
-    if (!cellOf(e)) onclear();
+    if (!cellOf(e)) {
+      onclear();
+    }
   }
 </script>
 
@@ -176,7 +212,7 @@
           <span class="dim">Magic</span>
           {#each [...magic.schools] as [school, n] (school)}
             {@const lv = SCHOOL_LEVELS[n.level]}
-            <span class="chip school" title="{lv ? `${lv[0]} ` : ''}{cap(school)} is needed by:{'\n'}{titles(n.missions)}">{cap(school)}{#if lv}<b>{@html Loc.format(`§${lv[1]}${lv[0]}§!`)}</b>{/if}</span>
+            <span class="chip school" title="{lv ? `${lv[0]} ` : ''}{cap(school)} is needed by:&#10;{titles(n.missions)}">{cap(school)}{#if lv}<b>{@html Loc.format(`§${lv[1]}${lv[0]}§!`)}</b>{/if}</span>
           {/each}
         </span>
       {/if}

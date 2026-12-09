@@ -20,15 +20,21 @@ export class AppFS {
   /** Paths of the files under `dir` */
   async list(dir: string, recursive = true): Promise<string[]> {
     const key = dir + '|' + recursive;
-    if (!this.cache.has(key)) this.cache.set(key, AppFS.invoke<string[]>('list_files', { root: this.root, dir: dir || '', recursive }).catch(() => []));
+    if (!this.cache.has(key)) {
+      this.cache.set(key, AppFS.invoke<string[]>('list_files', { root: this.root, dir: dir || '', recursive }).catch(() => []));
+    }
     return this.cache.get(key)!;
   }
   /** The file's bytes, or null if it can't be read */
   async readBytes(path: string): Promise<ArrayBuffer | null> {
     try {
       const r = await AppFS.invoke<ArrayBuffer | ArrayBufferView<ArrayBuffer> | number[]>('read_file', { root: this.root, path });
-      if (r instanceof ArrayBuffer) return r;
-      if (ArrayBuffer.isView(r)) return (r.buffer as ArrayBuffer).slice(r.byteOffset, r.byteOffset + r.byteLength);
+      if (r instanceof ArrayBuffer) {
+        return r;
+      }
+      if (ArrayBuffer.isView(r)) {
+        return r.buffer.slice(r.byteOffset, r.byteOffset + r.byteLength);
+      }
       return new Uint8Array(r).buffer;
     } catch (e) { return null; }
   }

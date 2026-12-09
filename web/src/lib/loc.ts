@@ -28,21 +28,38 @@ export const Loc = (() => {
     let first = true;
     while (i < n) {
       let j = text.indexOf('\n', i);
-      if (j < 0) j = n;
+      if (j < 0) {
+        j = n;
+      }
       let line = text.slice(i, j);
       i = j + 1;
-      if (first) { first = false; if (line.charCodeAt(0) === 0xfeff) line = line.slice(1); }
+      if (first) {
+        first = false;
+        if (line.charCodeAt(0) === 0xfeff) {
+          line = line.slice(1);
+        }
+      }
       const c = line.indexOf(':');
-      if (c <= 0) continue;
+      if (c <= 0) {
+        continue;
+      }
       const key = line.slice(0, c).trim();
-      if (!key || key[0] === '#' || key.startsWith('l_')) continue;
+      if (!key || key[0] === '#' || key.startsWith('l_')) {
+        continue;
+      }
       const q1 = line.indexOf('"', c);
-      if (q1 < 0) continue;
+      if (q1 < 0) {
+        continue;
+      }
       const q2 = line.lastIndexOf('"');
-      if (q2 <= q1) continue;
+      if (q2 <= q1) {
+        continue;
+      }
       const val = line.slice(q1 + 1, q2);
       const p = prio.get(key);
-      if (p !== undefined && p <= priority) continue;
+      if (p !== undefined && p <= priority) {
+        continue;
+      }
       map.set(key, val);
       prio.set(key, priority);
       lower.set(key.toLowerCase(), key);
@@ -52,8 +69,12 @@ export const Loc = (() => {
   // Keys come straight from script, so anything is accepted (a block just isn't found)
   function has(key: unknown): boolean { return typeof key === 'string' && map.has(key); }
   function raw(key: unknown): string | undefined {
-    if (key == null) return undefined;
-    if (typeof key === 'string' && map.has(key)) return map.get(key);
+    if (key == null) {
+      return undefined;
+    }
+    if (typeof key === 'string' && map.has(key)) {
+      return map.get(key);
+    }
     const k = lower.get(String(key).toLowerCase());
     return k !== undefined ? map.get(k) : undefined;
   }
@@ -74,12 +95,18 @@ export const Loc = (() => {
 
   function dynText(expr: string): string {
     const k = expr.trim().toLowerCase();
-    if (DYN[k]) return DYN[k];
+    if (DYN[k]) {
+      return DYN[k];
+    }
     // mission/decision tooltips are read in our country's scope, so This.X reads like Root.X
-    if (k.startsWith('this.') && k !== 'this.getname' && DYN['root.' + k.slice(5)]) return DYN['root.' + k.slice(5)];
+    if (k.startsWith('this.') && k !== 'this.getname' && DYN['root.' + k.slice(5)]) {
+      return DYN['root.' + k.slice(5)];
+    }
     // estate names ("[Country.GetNobilityName] Influence"): the game shows the estate's own name, "Nobility Influence"
     const estate = /^(?:root|this|country|owner|from)\.get(nobility|burghers|clergy|mages|jains|vaishyas|rajputs|brahmins|marathas|dhimmi|tribes|adventurers|eunuchs|cossacks|artificers|parliament|uppercastes)(?:orfallback)?name$/.exec(k);
-    if (estate) return estate[1] === 'uppercastes' ? 'Upper Castes' : estate[1][0].toUpperCase() + estate[1].slice(1);
+    if (estate) {
+      return estate[1] === 'uppercastes' ? 'Upper Castes' : estate[1][0].toUpperCase() + estate[1].slice(1);
+    }
     // Root.GetName style chains -> readable
     const parts = expr.split('.');
     const last = (parts.pop() ?? '').replace(/^Get/, '');
@@ -95,10 +122,12 @@ export const Loc = (() => {
   // Convert EU4-formatted text to HTML.
   // opts.icon(name) -> html for £name£ icons; opts.depth internal recursion guard
   function format(text: unknown, opts: FormatOptions = {}): string {
-    if (text == null) return '';
+    if (text == null) {
+      return '';
+    }
     const depth = opts.depth || 0;
     // "(Currently: [live value])" can't be known without a save: leave it out
-    let s = ruler(String(text)).replace(/\s*\((?:currently|current)\s*:?[^()[]*\[[^\]]+\][^()]*\)/gi, '');
+    const s = ruler(String(text)).replace(/\s*\((?:currently|current)\s*:?[^()[]*\[[^\]]+\][^()]*\)/gi, '');
     let out = '';
     let open = 0;
     let i = 0;
@@ -108,13 +137,30 @@ export const Loc = (() => {
       if (ch === '§') {
         const code = s[i + 1];
         i += 2;
-        if (code === '!') { if (open > 0) { out += '</span>'; open--; } continue; }
+        if (code === '!') {
+          if (open > 0) {
+            out += '</span>';
+            open--;
+          }
+          continue;
+        }
         const col = colors[code];
-        if (col) { out += `<span style="color:${col}">`; open++; }
+        if (col) {
+          out += `<span style="color:${col}">`;
+          open++;
+        }
         continue;
       }
-      if (ch === '\\' && s[i + 1] === 'n') { out += '<br>'; i += 2; continue; }
-      if (ch === '\n') { out += '<br>'; i++; continue; }
+      if (ch === '\\' && s[i + 1] === 'n') {
+        out += '<br>';
+        i += 2;
+        continue;
+      }
+      if (ch === '\n') {
+        out += '<br>';
+        i++;
+        continue;
+      }
       if (ch === '$') {
         const j = s.indexOf('$', i + 1);
         if (j > i + 1 && j - i < 80) {
@@ -125,7 +171,9 @@ export const Loc = (() => {
           let html = rep !== undefined ? format(rep, { ...opts, depth: depth + 1 })
             : (opts.vars && opts.vars[key] !== undefined ? esc(opts.vars[key]) : `<span class="var">${esc(key)}</span>`);
           const colMatch = fmt && fmt.match(/[A-Za-z]/);
-          if (colMatch && colors[colMatch[0]]) html = `<span style="color:${colors[colMatch[0]]}">${html}</span>`;
+          if (colMatch && colors[colMatch[0]]) {
+            html = `<span style="color:${colors[colMatch[0]]}">${html}</span>`;
+          }
           out += html;
           continue;
         }
@@ -151,13 +199,17 @@ export const Loc = (() => {
       out += esc(ch);
       i++;
     }
-    while (open-- > 0) out += '</span>';
+    while (open-- > 0) {
+      out += '</span>';
+    }
     return out;
   }
 
   // Plain-text version (for search / names)
   function plain(text: unknown): string {
-    if (text == null) return '';
+    if (text == null) {
+      return '';
+    }
     return ruler(String(text))
       .replace(/§[^!]?|§!/g, '')
       .replace(/\$([^$|]+)(\|[^$]*)?\$/g, (m, k: string) => { const r = raw(k); return r !== undefined ? plain(r) : k; })

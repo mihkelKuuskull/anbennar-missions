@@ -31,7 +31,11 @@ type Special = (v: Value, ctx: Ctx, n: PNode) => Out;
 const asBlock = (v: Value | null | undefined): Block => Array.isArray(v) ? v : [];
 
 function dropEmpty<T>(table: Record<string, T | null | undefined | ''>): Record<string, T> {
-  for (const k of Object.keys(table)) if (!table[k]) delete table[k];
+  for (const k of Object.keys(table)) {
+    if (!table[k]) {
+      delete table[k];
+    }
+  }
   return table as Record<string, T>;
 }
 
@@ -49,26 +53,43 @@ export const Describe = (() => {
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
   function locName(k: unknown): string {
-    if (k == null) return '';
+    if (k == null) {
+      return '';
+    }
     const s = String(k);
     for (const c of [s, s.toUpperCase(), s + '_name', s + '_title', 'building_' + s]) {
       const r = Loc.raw(c);
-      if (r !== undefined && r !== '') return Loc.format(r, { icon: icon });
+      if (r !== undefined && r !== '') {
+        return Loc.format(r, { icon: icon });
+      }
     }
     // Anbennar's ancestor_X personalities often have no name of their own: use X's
-    if (/^ancestor_/.test(s) && Loc.raw(s.slice(9)) !== undefined) return locName(s.slice(9)) + ' (ancestor)';
+    if (/^ancestor_/.test(s) && Loc.raw(s.slice(9)) !== undefined) {
+      return locName(s.slice(9)) + ' (ancestor)';
+    }
     return esc(humanize(s));
   }
   const isTag = (v: unknown) => /^[A-Z][A-Z0-9]{2}$/.test(String(v)) && !/^(AND|NOT|NOR|OR|YES|NO)$/.test(String(v));
   const isNum = (v: unknown) => /^-?\d+(\.\d+)?$/.test(String(v));
   const SCOPE_WORDS: Record<string, string> = { ROOT: 'us', THIS: 'this', FROM: 'From', PREV: 'the previous scope', FROMFROM: 'FromFrom', PREVPREV: 'the scope before previous' };
   function country(v: unknown): string {
-    if (v == null) return '';
+    if (v == null) {
+      return '';
+    }
     const s = String(v);
-    if (SCOPE_WORDS[s] || SCOPE_WORDS[s.toUpperCase()]) return Y(SCOPE_WORDS[s] || SCOPE_WORDS[s.toUpperCase()]);
-    if (s.startsWith('event_target:')) return Y(esc(humanize(s.slice(13)))) + ' <span class="dim">(saved target)</span>';
-    if (isNum(s)) return province(s);
-    if (isTag(s)) { const r = Loc.raw(s); return Y(r !== undefined ? Loc.format(r) : esc(s)); }
+    if (SCOPE_WORDS[s] || SCOPE_WORDS[s.toUpperCase()]) {
+      return Y(SCOPE_WORDS[s] || SCOPE_WORDS[s.toUpperCase()]);
+    }
+    if (s.startsWith('event_target:')) {
+      return Y(esc(humanize(s.slice(13)))) + ' <span class="dim">(saved target)</span>';
+    }
+    if (isNum(s)) {
+      return province(s);
+    }
+    if (isTag(s)) {
+      const r = Loc.raw(s);
+      return Y(r !== undefined ? Loc.format(r) : esc(s));
+    }
     return Y(locName(s));
   }
   function province(v: unknown): string {
@@ -92,7 +113,9 @@ export const Describe = (() => {
     const u = k.replace(/^num_of_/, '').toUpperCase();
     for (const key of [u, u.replace(/S$/, ''), u + 'S']) {
       const m = Loc.plain(Loc.raw(`HAVE_AT_LEAST_${key}_THAN`) || '').match(/^Have at least \S+ (.+?)\.?\s*$/);
-      if (m) return m[1];
+      if (m) {
+        return m[1];
+      }
     }
     return null;
   }
@@ -102,50 +125,77 @@ export const Describe = (() => {
   function papal(s: string): string {
     if (/Papal controller/.test(s)) {
       const m = Loc.plain(Loc.raw('ARE_PAPAL_CONTROLLER') || '').match(/^Are (?:the )?(.+?) controller$/i);
-      if (m) s = s.replace(/Papal controller/g, `${m[1]} controller`);
+      if (m) {
+        s = s.replace(/Papal controller/g, `${m[1]} controller`);
+      }
     }
     if (/Papal influence/.test(s)) {
       const m = Loc.plain(Loc.raw('PAPAL_INFLUENCE') || '').match(/^(.+?) influence$/i);
-      if (m) s = s.replace(/Papal influence/g, `${m[1]} influence`);
+      if (m) {
+        s = s.replace(/Papal influence/g, `${m[1]} influence`);
+      }
     }
     if (/\bcardinals?\b/.test(s)) {
       // PAPACY_ACTIVE_CARDINALS: "Active Cardinals" (Anbennar: "Active Veridicals")
       const m = Loc.plain(Loc.raw('PAPACY_ACTIVE_CARDINALS') || '').match(/^Active (.+?)s$/i);
-      if (m) s = s.replace(/\bcardinal(s?)\b/g, (x, pl: string) => m[1].toLowerCase() + pl);
+      if (m) {
+        s = s.replace(/\bcardinal(s?)\b/g, (x, pl: string) => m[1].toLowerCase() + pl);
+      }
     }
     return s;
   }
   // "Religion is the same as ours" / "… as that of Castanor"
   const sameAs = (v: unknown) => isRoot(v) ? Y('ours') : 'that of ' + country(v);
   const its = (v: unknown) => isRoot(v) ? 'our' : 'its';
-  function target(v: unknown, scope?: string) { return isNum(v) ? province(v) : country(v); }
   function fmtNum(v: unknown): string {
     const n = parseFloat(String(v));
-    if (isNaN(n)) return esc(v);
+    if (isNaN(n)) {
+      return esc(v);
+    }
     return String(Math.round(n * 1000) / 1000);
   }
   function signed(v: unknown, invert = false, suffix = ''): string {
     const n = parseFloat(String(v));
-    if (isNaN(n)) return Y(esc(v));
+    if (isNaN(n)) {
+      return Y(esc(v));
+    }
     const t = (n > 0 ? '+' : '') + fmtNum(v) + suffix;
     return (n >= 0) !== invert ? G(t) : R(t);
   }
   function days(d: unknown): string {
     const n = parseInt(String(d));
-    if (isNaN(n)) return esc(d);
-    if (n < 0) return 'until the end of the game';
-    if (n % 365 === 0) return `${n / 365} year${n === 365 ? '' : 's'}`;
-    if (n >= 365) return `${(n / 365).toFixed(1)} years`;
-    if (n % 30 === 0) return `${n / 30} month${n === 30 ? '' : 's'}`;
+    if (isNaN(n)) {
+      return esc(d);
+    }
+    if (n < 0) {
+      return 'until the end of the game';
+    }
+    if (n % 365 === 0) {
+      return `${n / 365} year${n === 365 ? '' : 's'}`;
+    }
+    if (n >= 365) {
+      return `${(n / 365).toFixed(1)} years`;
+    }
+    if (n % 30 === 0) {
+      return `${n / 30} month${n === 30 ? '' : 's'}`;
+    }
     return `${n} days`;
   }
   function duration(block: Val): string | null {
     const d = PDX.get(block, 'duration'), y = PDX.get(block, 'years'), m = PDX.get(block, 'months'), dd = PDX.get(block, 'days');
-    if (y != null) return `${fmtNum(y)} years`;
+    if (y != null) {
+      return `${fmtNum(y)} years`;
+    }
     // whole years read as years, like the game ("This Casus Belli will last for 10 years")
-    if (m != null) return Number(m) % 12 === 0 && Number(m) > 0 ? `${Number(m) / 12} year${Number(m) === 12 ? '' : 's'}` : `${fmtNum(m)} months`;
-    if (dd != null) return days(dd);
-    if (d != null) return days(d);
+    if (m != null) {
+      return Number(m) % 12 === 0 && Number(m) > 0 ? `${Number(m) / 12} year${Number(m) === 12 ? '' : 's'}` : `${fmtNum(m)} months`;
+    }
+    if (dd != null) {
+      return days(dd);
+    }
+    if (d != null) {
+      return days(d);
+    }
     return null;
   }
   /** " for 0.0% of the cost, and 25.0% of the time" (both default to the full amount) */
@@ -162,7 +212,9 @@ export const Describe = (() => {
   // comparison words for numeric triggers (EU4 '=' means '>=')
   function cmp(op: string | null, neg?: boolean): string {
     let w = ({ '=': 'at least', '>=': 'at least', '>': 'more than', '<': 'less than', '<=': 'at most', '!=': 'not', '?=': 'at least' } as Record<string, string>)[op ?? ''] || 'at least';
-    if (neg) w = ({ 'at least': 'less than', 'more than': 'at most', 'less than': 'at least', 'at most': 'more than', 'not': 'exactly' } as Record<string, string>)[w];
+    if (neg) {
+      w = ({ 'at least': 'less than', 'more than': 'at most', 'less than': 'at least', 'at most': 'more than', 'not': 'exactly' } as Record<string, string>)[w];
+    }
     return w;
   }
 
@@ -172,7 +224,11 @@ export const Describe = (() => {
       [/^Owns /, 'Does NOT own '], [/^Controls /, 'Does NOT control '], [/^Can /, 'Can NOT '], [/^Knows /, 'Does NOT know '],
       [/^Uses /, 'Does NOT use '], [/^Employs /, 'Does NOT employ '], [/^Borders /, 'Does NOT border '],
     ];
-    for (const [re, rep] of rules) if (re.test(s)) return s.replace(re, rep);
+    for (const [re, rep] of rules) {
+      if (re.test(s)) {
+        return s.replace(re, rep);
+      }
+    }
     return 'NOT: ' + s;
   }
 
@@ -202,36 +258,65 @@ export const Describe = (() => {
     const engine = ENGINE_MODIFIER_LOC[String(k)];
     for (const c of [...(engine ? [engine] : []), 'MODIFIER_' + K,...(/^NUM_/.test(K) ? ['MODIFIER_' + K.slice(4)] : []), K,'modifier_' + k, k, K.replace(/^(HEAVY|LIGHT)_SHIP_/, '$1SHIP_'), K.replace(/_MODIFIER$/, '')]) {
       const r = Loc.raw(c);
-      if (r === undefined || r === '') continue;
+      if (r === undefined || r === '') {
+        continue;
+      }
       found ??= r;
-      if (!/\.\s*$/.test(r)) { found = r; break; }
+      if (!/\.\s*$/.test(r)) {
+        found = r;
+        break;
+      }
     }
-    if (found !== undefined) return Loc.format(found.replace(/\$[A-Z_]+\$/g, '').trim() || found, { icon: icon });
+    if (found !== undefined) {
+      return Loc.format(found.replace(/\$[A-Z_]+\$/g, '').trim() || found, { icon: icon });
+    }
     return esc(humanize(k));
   }
   function isPercentModifier(k: string, v: unknown): boolean {
     const n = parseFloat(String(v));
-    if (/^(yearly_army_professionalism|yearly_karma_decay)$/.test(k)) return true;
+    if (/^(yearly_army_professionalism|yearly_karma_decay)$/.test(k)) {
+      return true;
+    }
     // flat amounts the game shows without a percent sign ("Merchant Trade Power: +10.00", "Monthly Autonomy Change: -0.05")
-    if (/^(placed_merchant_power|(country|monarch)_(admin|diplomatic|military)_power|war_exhaustion|local_autonomy|global_autonomy|local_governing_cost_increase|(local_)?own_coast_naval_combat_bonus|local_defender_dice_roll_bonus|movement_speed_in_fleet_modifier|candidate_random_bonus|interest)$/.test(k)) return false;
-    if (/(_modifier|_efficiency|_cost|_chance|_speed|discipline|morale|_size|_time|interest|power$|_damage|_combat_ability|_reduction|_impact|tolerance_of_heathens_never|_bonus|_increase|_weight|_multiplier)$/.test(k) && !/(^tolerance|^max_|^trade_goods_size$|^(monthly|yearly)_(?!.*_modifier$)|_slots|^global_unrest|^local_unrest|^prestige$|^legitimacy$|^diplomats$|^merchants$|^colonists$|^missionaries$)/.test(k)) return true;
+    if (/^(placed_merchant_power|(country|monarch)_(admin|diplomatic|military)_power|war_exhaustion|local_autonomy|global_autonomy|local_governing_cost_increase|(local_)?own_coast_naval_combat_bonus|local_defender_dice_roll_bonus|movement_speed_in_fleet_modifier|candidate_random_bonus|interest)$/.test(k)) {
+      return false;
+    }
+    if (/(_modifier|_efficiency|_cost|_chance|_speed|discipline|morale|_size|_time|interest|power$|_damage|_combat_ability|_reduction|_impact|tolerance_of_heathens_never|_bonus|_increase|_weight|_multiplier)$/.test(k) && !/(^tolerance|^max_|^trade_goods_size$|^(monthly|yearly)_(?!.*_modifier$)|_slots|^global_unrest|^local_unrest|^prestige$|^legitimacy$|^diplomats$|^merchants$|^colonists$|^missionaries$)/.test(k)) {
+      return true;
+    }
     // monthly/yearly gains are flat amounts ("Monthly Vainglory: +0.30", "Yearly Corruption: +0.10"),
     // except army professionalism (shown as "+0.5%") and karma/paragonhood decay (a share of the current value)
-    if (/^(monthly|yearly)_/.test(k)) return false;
+    if (/^(monthly|yearly)_/.test(k)) {
+      return false;
+    }
     return Math.abs(n) < 1 && !Number.isInteger(n);
   }
   function modifierLines(block: Val): string[] {
-    if (!Array.isArray(block)) return [];
+    if (!Array.isArray(block)) {
+      return [];
+    }
     const out: string[] = [], last: string[] = [];
     for (const n of block) {
-      if (!n.op || Array.isArray(n.v)) continue;
-      if (/^(picture|religion|secondary_religion|is_bad|desc|icon|monarch_power|allow_only_[a-z_]+)$/.test(n.k)) continue;
+      if (!n.op || Array.isArray(n.v)) {
+        continue;
+      }
+      if (/^(picture|religion|secondary_religion|is_bad|desc|icon|monarch_power|allow_only_[a-z_]+)$/.test(n.k)) {
+        continue;
+      }
       // is_<unit>_modifier = yes limits the modifier to one unit type: the game says so in a line at the end
       const only = /^is_([a-z_]+)_modifier$/.exec(n.k);
       const onlyLoc = only && n.v === 'yes' ? Loc.raw(`ONLY_${only[1].toUpperCase()}_MODIFIER`) : undefined;
-      if (onlyLoc) { last.push(Loc.format(onlyLoc, { icon: icon })); continue; }
-      if (n.v === 'yes' || n.v === 'no') { out.push(`${modifierName(n.k)}: ${Y(n.v === 'yes' ? 'Yes' : 'No')}`); continue; }
-      if (!isNum(n.v)) continue;
+      if (onlyLoc) {
+        last.push(Loc.format(onlyLoc, { icon: icon }));
+        continue;
+      }
+      if (n.v === 'yes' || n.v === 'no') {
+        out.push(`${modifierName(n.k)}: ${Y(n.v === 'yes' ? 'Yes' : 'No')}`);
+        continue;
+      }
+      if (!isNum(n.v)) {
+        continue;
+      }
       const pct = isPercentModifier(n.k, n.v);
       const val = pct ? parseFloat(n.v) * 100 : parseFloat(n.v);
       const bad = BAD_WHEN_POSITIVE.test(n.k) && !GOOD_EXCEPT.test(n.k);
@@ -244,8 +329,12 @@ export const Describe = (() => {
     const lines = mb ? modifierLines(mb) : [];
     const desc = Loc.raw('desc_' + name) || Loc.raw(name + '_desc');
     let html = '';
-    if (lines.length) html += '<ul class="mods">' + lines.map(l => `<li>${l}</li>`).join('') + '</ul>';
-    if (desc && ctx && ctx.opts.showModDesc) html += `<div class="moddesc">${Loc.format(desc, { icon: icon })}</div>`;
+    if (lines.length) {
+      html += '<ul class="mods">' + lines.map(l => `<li>${l}</li>`).join('') + '</ul>';
+    }
+    if (desc && ctx && ctx.opts.showModDesc) {
+      html += `<div class="moddesc">${Loc.format(desc, { icon: icon })}</div>`;
+    }
     return html;
   }
 
@@ -416,7 +505,9 @@ export const Describe = (() => {
     add_karma_never: [''], add_naval_doctrine: [''], add_tariff_value: ['Tariffs'], add_great_project_tier: ['Monument tier'], add_federation_advancement: ['Federation cohesion'], add_rebel_progress: ['Rebel progress', true],
     add_spy_network_progress: [''], add_navy_professionalism: [''], add_mana: [''], add_estate_loyalty_never: [''],
   };
-  Object.keys(ADD_E).forEach(k => { if (!ADD_E[k][0]) delete ADD_E[k]; });
+  Object.keys(ADD_E).forEach(k => { if (!ADD_E[k][0]) {
+    delete ADD_E[k];
+  } });
 
   const VAL_E = dropEmpty<(v: string) => string>({
     center_of_trade: v => `Center of trade level becomes ${Y(esc(v))}`,
@@ -468,8 +559,12 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   }
 
   function scriptedLookup(key: string, mode: Mode): ScriptedDef | undefined {
-    if (mode === 'trigger') return Data.scriptedTriggers.get(key);
-    if (mode === 'effect') return Data.scriptedEffects.get(key);
+    if (mode === 'trigger') {
+      return Data.scriptedTriggers.get(key);
+    }
+    if (mode === 'effect') {
+      return Data.scriptedEffects.get(key);
+    }
     return undefined;
   }
 
@@ -479,12 +574,20 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     // conditional blocks (may nest; loop until stable)
     for (let guard = 0; guard < 20; guard++) {
       const m = /\[\[(!?)([\w]+)\]/.exec(t);
-      if (!m) break;
+      if (!m) {
+        break;
+      }
       // find matching closing ]
       let depth = 1, i = m.index + m[0].length;
       while (i < t.length && depth > 0) {
-        if (t.startsWith('[[', i)) { depth++; i += 2; continue; }
-        if (t[i] === ']') depth--;
+        if (t.startsWith('[[', i)) {
+          depth++;
+          i += 2;
+          continue;
+        }
+        if (t[i] === ']') {
+          depth--;
+        }
         i++;
       }
       const inner = t.slice(m.index + m[0].length, i - 1);
@@ -498,11 +601,19 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
   function expandScripted(def: ScriptedDef, value: Val): Block {
     const args: Record<string, string> = {};
-    if (Array.isArray(value)) for (const n of value) if (n.op && !Array.isArray(n.v)) args[n.k] = n.v;
+    if (Array.isArray(value)) {
+      for (const n of value) {
+        if (n.op && !Array.isArray(n.v)) {
+          args[n.k] = n.v;
+        }
+      }
+    }
     const key = JSON.stringify(args);
     def.cache = def.cache || new Map();
     const hit = def.cache.get(key);
-    if (hit) return hit;
+    if (hit) {
+      return hit;
+    }
     let ast: Block;
     try { ast = PDX.parse(substitute(def.text, args)); } catch (e) { ast = []; }
     def.cache.set(key, ast);
@@ -511,13 +622,19 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
   // Main: describe a block, returning an array of <li> strings.
   function block(nodes: Val, ctx: Ctx): string[] {
-    if (!Array.isArray(nodes)) return [];
+    if (!Array.isArray(nodes)) {
+      return [];
+    }
     const out: string[] = [];
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       try {
         const r = node(n, ctx, nodes, i);
-        if (Array.isArray(r)) out.push(...r); else if (r) out.push(r);
+        if (Array.isArray(r)) {
+          out.push(...r);
+        } else if (r) {
+          out.push(r);
+        }
       } catch (e) {
         console.warn('describe error', n, e);
         out.push(li(`${code(n.k)} <span class="dim">(could not describe)</span>`));
@@ -529,23 +646,31 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   // see the if/else case in node(): the lines to show for an if + else pair whose branches are the same custom
   // tooltips but for a £yes£/£no£ mark, or null
   function tooltipPair(ifV: Value | null, next: PNode | undefined, ctx: Ctx): string[] | null {
-    if (!next || next.k.toLowerCase() !== 'else' || !Array.isArray(ifV) || !Array.isArray(next.v)) return null;
+    if (!next || next.k.toLowerCase() !== 'else' || !Array.isArray(ifV) || !Array.isArray(next.v)) {
+      return null;
+    }
     const keys = (b: Block) => {
       const shown = b.filter(x => x.k.toLowerCase() !== 'limit' && !(/^hidden_(effect|trigger)$/i.test(x.k) && !ctx.opts.showHidden));
       return shown.length && shown.every(x => x.k.toLowerCase() === 'custom_tooltip' && typeof x.v === 'string' && Loc.raw(x.v) !== undefined)
         ? shown.map(x => String(x.v)) : null;
     };
     const a = keys(ifV), b = keys(next.v);
-    if (!a || !b || a.length !== b.length) return null;
+    if (!a || !b || a.length !== b.length) {
+      return null;
+    }
     const unmarked = (key: string) => String(Loc.raw(key)).replace(/[£¤](yes|no)[£¤]\s*/gi, '');
-    if (!a.every((key, i) => Loc.plain(unmarked(key)).trim() === Loc.plain(unmarked(b[i])).trim())) return null;
+    if (!a.every((key, i) => Loc.plain(unmarked(key)).trim() === Loc.plain(unmarked(b[i])).trim())) {
+      return null;
+    }
     return a.map(key => li(Loc.format(unmarked(key), { icon: icon }), '', 'custom'));
   }
 
   function sub(ctx: Ctx, patch: Partial<Ctx>): Ctx { return Object.assign({}, ctx, patch, { depth: ctx.depth + 1 }); }
 
   function limitAndBody(v: Val, ctx: Ctx, scopeKind?: string): { limit: string; body: Block } {
-    if (!Array.isArray(v)) return { limit: '', body: [] };
+    if (!Array.isArray(v)) {
+      return { limit: '', body: [] };
+    }
     const lim = v.flatMap(n => n.k.toLowerCase() === 'limit' && Array.isArray(n.v) ? n.v : []);
     const rest = v.filter(n => n.k.toLowerCase() !== 'limit' && !(n.k === 'type' && /^(all|any)$/i.test(String(n.v))));
     const limHtml = lim.length ? ul(block(lim, sub(ctx, { mode: 'trigger', neg: false, scope: scopeKind || ctx.scope })), 'cond') : '';
@@ -554,9 +679,13 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
   // a short limit (only "TAG exists" / simple yes-no checks) written on one line, or null
   function inlineLimit(v: Val): string | null {
-    if (!Array.isArray(v)) return null;
+    if (!Array.isArray(v)) {
+      return null;
+    }
     const lim = v.flatMap(n => n.k.toLowerCase() === 'limit' && Array.isArray(n.v) ? n.v : []).filter(n => n.op);
-    if (!lim.length || lim.length > 4) return null;
+    if (!lim.length || lim.length > 4) {
+      return null;
+    }
     if (lim.every(n => n.k === 'exists' && isTag(n.v))) {
       const names = lim.map(n => country(n.v));
       return (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]) + (names.length === 1 ? ' exists' : names.length === 2 ? ' both exist' : ' all exist');
@@ -568,16 +697,27 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     let k = n.k;
     const { v, op } = n;
     const mode = ctx.mode;
-    if (ctx.depth > 40) return li('…');
-    if (op === null) return li(Y(esc(k))); // bare value
+    if (ctx.depth > 40) {
+      return li('…');
+    }
+    // bare value
+    if (op === null) {
+      return li(Y(esc(k)));
+    }
     // keywords are case-insensitive in the game
     const kl = k.toLowerCase();
-    if (/^(and|or|not|nor|nand)$/.test(kl)) k = k.toUpperCase();
-    else if (/^(if|else|else_if|limit|hidden_effect|hidden_trigger|custom_tooltip|tooltip)$/.test(kl)) k = kl;
+    if (/^(and|or|not|nor|nand)$/.test(kl)) {
+      k = k.toUpperCase();
+    }
+    else if (/^(if|else|else_if|limit|hidden_effect|hidden_trigger|custom_tooltip|tooltip)$/.test(kl)) {
+      k = kl;
+    }
     if ((k === 'for' || k === 'while') && Array.isArray(v) && (PDX.get(v, 'amount') || PDX.get(v, 'count')) && PDX.get(v, 'effect') !== undefined) {
       const amt = PDX.get(v, 'amount') || PDX.get(v, 'count');
       let eff = PDX.get(v, 'effect');
-      if (typeof eff === 'string') { try { eff = PDX.parse(eff); } catch (e) { eff = []; } }
+      if (typeof eff === 'string') {
+        try { eff = PDX.parse(eff); } catch (e) { eff = []; }
+      }
       return li(`<span class="logic">Repeat ${Y(esc(amt))} times:</span>`, ul(block(eff, sub(ctx, {}))));
     }
     if ((k === 'area' || k === 'region') && Array.isArray(v)) {
@@ -590,11 +730,15 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
     // ---- logic ----
     if (k === 'AND') {
-      if (ctx.neg) return li('Not all of the following are true:', ul(block(v, sub(ctx, { neg: false }))));
+      if (ctx.neg) {
+        return li('Not all of the following are true:', ul(block(v, sub(ctx, { neg: false }))));
+      }
       return block(v, ctx);
     }
     if (k === 'OR') {
-      if (ctx.neg) return li('None of the following are true:', ul(block(v, sub(ctx, { neg: false }))));
+      if (ctx.neg) {
+        return li('None of the following are true:', ul(block(v, sub(ctx, { neg: false }))));
+      }
       // an AND directly inside an OR is one alternative: keep it grouped
       const inner = sub(ctx, {});
       const items = (Array.isArray(v) ? v : []).flatMap(c => /^and$/i.test(c.k) && Array.isArray(c.v)
@@ -604,10 +748,18 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     }
     if (k === 'NOT' || k === 'NOR') {
       const kids = Array.isArray(v) ? v.filter(x => x.op) : [];
-      if (ctx.neg) return block(v, sub(ctx, { neg: false }));
-      if (kids.length === 1 && kids[0].k === 'OR' && Array.isArray(kids[0].v)) return li('<span class="logic">None of the following:</span>', ul(block(kids[0].v, sub(ctx, { neg: false }))));
-      if (kids.length === 1 && kids[0].k === 'AND' && Array.isArray(kids[0].v)) return li('<span class="logic">Not all of the following:</span>', ul(block(kids[0].v, sub(ctx, { neg: false }))));
-      if (kids.length === 1) return block(kids, sub(ctx, { neg: true }));
+      if (ctx.neg) {
+        return block(v, sub(ctx, { neg: false }));
+      }
+      if (kids.length === 1 && kids[0].k === 'OR' && Array.isArray(kids[0].v)) {
+        return li('<span class="logic">None of the following:</span>', ul(block(kids[0].v, sub(ctx, { neg: false }))));
+      }
+      if (kids.length === 1 && kids[0].k === 'AND' && Array.isArray(kids[0].v)) {
+        return li('<span class="logic">Not all of the following:</span>', ul(block(kids[0].v, sub(ctx, { neg: false }))));
+      }
+      if (kids.length === 1) {
+        return block(kids, sub(ctx, { neg: true }));
+      }
       return li('<span class="logic">None of the following:</span>', ul(block(v, sub(ctx, { neg: false }))));
     }
     if (mode === 'trigger' && /_ideas$/.test(k) && isNum(v) && Loc.raw(k) !== undefined) {
@@ -625,7 +777,9 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     if (mode === 'trigger' && op && Data.advisorTypes && Data.advisorTypes.has(k) && isNum(v)) {
       return li(`${ctx.neg ? 'Does NOT employ' : 'Employs'} ${an(locName(k))} ${Y(locName(k))} of skill ${Y(esc(v))} or higher`);
     }
-    if (k === 'NAND') return li('<span class="logic">Not all of the following:</span>', ul(block(v, sub(ctx, { neg: false }))));
+    if (k === 'NAND') {
+      return li('<span class="logic">Not all of the following:</span>', ul(block(v, sub(ctx, { neg: false }))));
+    }
     if (k === 'calc_true_if') {
       const amt = PDX.get(v, 'amount') || '1';
       const desc = PDX.get(v, 'desc');
@@ -642,16 +796,24 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
       return li(`<span class="logic">At least ${Y(esc(amt))} of the following:</span>`, ul(block(asBlock(v).filter(x => x.k !== 'amount'), sub(ctx, {}))));
     }
     if (k === 'hidden_effect' || k === 'hidden_trigger') {
-      if (!ctx.opts.showHidden) return null;
+      if (!ctx.opts.showHidden) {
+        return null;
+      }
       return li('<span class="hidden-h">Hidden:</span>', ul(block(v, sub(ctx, {})), 'hidden'));
     }
     if (k === 'custom_tooltip') {
-      if (Array.isArray(v)) return block(v, ctx);
+      if (Array.isArray(v)) {
+        return block(v, ctx);
+      }
       let raw = Loc.raw(v);
       // in a named province's scope, [This.GetName] is that province ("…the Center of Trade in Toarnaire")
       const here = ctx.here !== undefined ? Loc.raw('PROV' + ctx.here) : undefined;
-      if (raw !== undefined && here) raw = raw.replace(/\[(?:This\.)?GetName\]/gi, '§Y' + here + '§!');
-      else if (raw !== undefined && ctx.scope === 'province') raw = raw.replace(/\[(?:This\.)?GetName\]/gi, 'this province');
+      if (raw !== undefined && here) {
+        raw = raw.replace(/\[(?:This\.)?GetName\]/gi, '§Y' + here + '§!');
+      }
+      else if (raw !== undefined && ctx.scope === 'province') {
+        raw = raw.replace(/\[(?:This\.)?GetName\]/gi, 'this province');
+      }
       // "[Root.GetName] gains…" reads "our country gains…": still a sentence, so capitalise it
       return li(raw !== undefined ? capFirst(Loc.format(raw, { icon: icon })) : code(v), '', 'custom');
     }
@@ -664,20 +826,35 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     if (k === 'tooltip' && Array.isArray(v)) {
       return block(v, ctx); // shown in the tooltip but not executed
     }
-    if (k === 'tooltip' || k === 'desc') return null;
-    if (k === 'limit') return li('<span class="logic">Only if:</span>', ul(block(v, sub(ctx, { mode: 'trigger', neg: false })), 'cond'));
+    if (k === 'tooltip' || k === 'desc') {
+      return null;
+    }
+    if (k === 'limit') {
+      return li('<span class="logic">Only if:</span>', ul(block(v, sub(ctx, { mode: 'trigger', neg: false })), 'cond'));
+    }
     if (k === 'if' || k === 'else_if' || k === 'else') {
       // if = { limit = {…} custom_tooltip = X_yes_tt } else = { custom_tooltip = X_no_tt }, where both say the same thing
       // apart from a £yes£/£no£ mark: the game shows just that one line, so the viewer does too (without the mark,
       // which needs a save, and without the limit, which the tooltip already puts in words)
-      if (mode === 'effect' && k === 'if') { const pair = tooltipPair(v, siblings[idx + 1], ctx); if (pair) return pair; }
-      if (mode === 'effect' && k === 'else' && siblings[idx - 1]?.k.toLowerCase() === 'if' && tooltipPair(siblings[idx - 1].v, n, ctx)) return null;
+      if (mode === 'effect' && k === 'if') {
+        const pair = tooltipPair(v, siblings[idx + 1], ctx);
+        if (pair) {
+          return pair;
+        }
+      }
+      if (mode === 'effect' && k === 'else' && siblings[idx - 1]?.k.toLowerCase() === 'if' && tooltipPair(siblings[idx - 1].v, n, ctx)) {
+        return null;
+      }
       const { limit, body } = limitAndBody(v, ctx);
       const head = k === 'if' ? 'If:' : k === 'else_if' ? 'Otherwise, if:' : 'Otherwise:';
       const bodyHtml = ul(block(body, sub(ctx, {})));
-      if (!bodyHtml && !limit) return null;
+      if (!bodyHtml && !limit) {
+        return null;
+      }
       const inl = inlineLimit(v);
-      if (inl) return li(`<span class="logic">${k === 'if' ? 'If' : 'Otherwise, if'}</span> ${inl}<span class="logic">:</span>`, bodyHtml, 'ifblock');
+      if (inl) {
+        return li(`<span class="logic">${k === 'if' ? 'If' : 'Otherwise, if'}</span> ${inl}<span class="logic">:</span>`, bodyHtml, 'ifblock');
+      }
       return li(`<span class="logic">${head}</span>`, limit + (limit ? '<div class="then">then:</div>' : '') + bodyHtml, 'ifblock');
     }
     if (k === 'random_list') {
@@ -717,10 +894,18 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
       const count = PDX.get(v, 'count');
       const bodyNodes = body.filter(x => x.k !== 'count' && x.k !== 'random_limit');
       let head;
-      if (im[1] === 'any') head = ctx.neg ? `No ${label}` : count ? `At least ${Y(esc(count))} ${label}${count === '1' ? '' : 's'}` : `Any ${label}`;
-      else if (im[1] === 'all') head = ctx.neg ? `Not every ${label}` : `Every ${label}`;
-      else if (im[1] === 'every') head = `Every ${label}`;
-      else head = `A random ${label}`;
+      if (im[1] === 'any') {
+        head = ctx.neg ? `No ${label}` : count ? `At least ${Y(esc(count))} ${label}${count === '1' ? '' : 's'}` : `Any ${label}`;
+      }
+      else if (im[1] === 'all') {
+        head = ctx.neg ? `Not every ${label}` : `Every ${label}`;
+      }
+      else if (im[1] === 'every') {
+        head = `Every ${label}`;
+      }
+      else {
+        head = `A random ${label}`;
+      }
       const kids = block(bodyNodes, sub(ctx, { neg: false, scope: scopeKind, here: undefined }));
       return li(`<span class="scope">${head}${limit ? ' where:' : ':'}</span>`, limit + (limit && kids.length ? '<div class="then">' + (mode === 'trigger' ? 'must:' : 'gets:') + '</div>' : '') + ul(kids));
     }
@@ -729,16 +914,32 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     const special = (mode === 'trigger' ? SPECIAL_T : SPECIAL_E)[k] || SPECIAL_ANY[k];
     if (special) {
       const r = special(v, ctx, n);
-      if (r !== undefined) return r;
+      if (r !== undefined) {
+        return r;
+      }
     }
 
     // ---- scope changes ----
     if (Array.isArray(v)) {
       let label = null, scopeKind = ctx.scope;
-      if (SCOPES[k]) { label = papal(SCOPES[k]); scopeKind = /province|capital|location|sea_zone/.test(k) ? 'province' : 'country'; if (k === 'ROOT') scopeKind = 'country'; }
-      else if (k.startsWith('event_target:')) { label = `Saved target ${code(k.slice(13))}`; }
-      else if (isNum(k)) { label = province(k); scopeKind = 'province'; }
-      else if (isTag(k)) { label = country(k); scopeKind = 'country'; }
+      if (SCOPES[k]) {
+        label = papal(SCOPES[k]);
+        scopeKind = /province|capital|location|sea_zone/.test(k) ? 'province' : 'country';
+        if (k === 'ROOT') {
+          scopeKind = 'country';
+        }
+      }
+      else if (k.startsWith('event_target:')) {
+        label = `Saved target ${code(k.slice(13))}`;
+      }
+      else if (isNum(k)) {
+        label = province(k);
+        scopeKind = 'province';
+      }
+      else if (isTag(k)) {
+        label = country(k);
+        scopeKind = 'country';
+      }
       else if (Data.areas.has(k) || Data.regions.has(k) || Data.superregions.has(k) || Data.provincegroups.has(k) || Data.continents.has(k) || Data.tradenodes.has(k) || Data.colonialRegions.has(k)) {
         // the game capitalises these: "Deranne Area", "Businor Region"
         const kind = Data.areas.has(k) ? 'Area' : Data.regions.has(k) ? 'Region' : Data.superregions.has(k) ? 'Super-region' : Data.tradenodes.has(k) ? 'Trade Node' : '';
@@ -755,8 +956,12 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
           return li(`${body[0].k === 'change_culture' ? 'Culture' : 'Religion'} in ${nm} becomes ${isTag(to) || SCOPE_WORDS[to] ? sameAs(to) : Y(locName(to))}`);
         }
         let head;
-        if (mode === 'trigger') head = ctx.neg ? (type === 'all' ? `Not every province in ${nm}` : `No province in ${nm}`) : (type === 'all' ? `Every province in ${nm}` : `Any province in ${nm}`);
-        else head = `Every province in ${nm}`;
+        if (mode === 'trigger') {
+          head = ctx.neg ? (type === 'all' ? `Not every province in ${nm}` : `No province in ${nm}`) : (type === 'all' ? `Every province in ${nm}` : `Any province in ${nm}`);
+        }
+        else {
+          head = `Every province in ${nm}`;
+        }
         const kids = block(body, sub(ctx, { neg: false, scope: 'province', here: undefined }));
         return li(`<span class="scope">${head}${limit ? ' where:' : ':'}</span>`, limit + (limit && kids.length ? '<div class="then">' + (mode === 'trigger' ? 'must:' : 'gets:') + '</div>' : '') + ul(kids));
       }
@@ -769,14 +974,24 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     if (mode === 'trigger') {
       if (/^num_of_/.test(k) && isNum(v)) {
         const unit = unitName(k);
-        if (unit) return li(`Has ${cmp(op, ctx.neg)} ${Y(fmtNum(v))} ${esc(unit)}`);
+        if (unit) {
+          return li(`Has ${cmp(op, ctx.neg)} ${Y(fmtNum(v))} ${esc(unit)}`);
+        }
       }
       if (NUM_T[k] && !Array.isArray(v)) {
         const name = papal(NUM_T[k]);
-        if (k === 'is_year') return li(`The year is ${cmp(op, ctx.neg)} ${Y(esc(v))}`);
-        if (!isNum(v) && v !== '') return li(`${name} is ${ctx.neg ? 'lower than' : 'at least that of'} ${country(v)}`);
-        if (SENT_T[k]) return li(SENT_T[k](cmp(op, ctx.neg), fmtNum(v)));
-        if (PCT_T.has(k)) return li(`${name} is ${cmp(op, ctx.neg)} ${Y(fmtNum(parseFloat(v) * 100) + '%')}`);
+        if (k === 'is_year') {
+          return li(`The year is ${cmp(op, ctx.neg)} ${Y(esc(v))}`);
+        }
+        if (!isNum(v) && v !== '') {
+          return li(`${name} is ${ctx.neg ? 'lower than' : 'at least that of'} ${country(v)}`);
+        }
+        if (SENT_T[k]) {
+          return li(SENT_T[k](cmp(op, ctx.neg), fmtNum(v)));
+        }
+        if (PCT_T.has(k)) {
+          return li(`${name} is ${cmp(op, ctx.neg)} ${Y(fmtNum(parseFloat(v) * 100) + '%')}`);
+        }
         return li(`${name} is ${cmp(op, ctx.neg)} ${Y(fmtNum(v) + (PCTPT_T.has(k) ? '%' : ''))}`);
       }
       if (BOOL_T[k] && (v === 'yes' || v === 'no')) {
@@ -792,27 +1007,45 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
       if (ADD_E[k] && !Array.isArray(v)) {
         const [label0, inv, mult, unit] = ADD_E[k];
         const label = papal(label0);
-        if (!isNum(v)) return li(`${label}: ${Y(esc(v))}`);
+        if (!isNum(v)) {
+          return li(`${label}: ${Y(esc(v))}`);
+        }
         const n2 = parseFloat(v);
-        if (unit === 'yoi') return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years of income`);
-        if (unit === 'yom') return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years' worth of manpower`);
+        if (unit === 'yoi') {
+          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years of income`);
+        }
+        if (unit === 'yom') {
+          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years' worth of manpower`);
+        }
         // no currency name: Anbennar has no ducats, and countries name their money differently
-        if (unit === 'treasury') return li(n2 >= 0 ? `Gain ${G(fmtNum(v))} in the treasury` : `Lose ${R(fmtNum(-n2))} from the treasury`);
-        if (unit === 'yos') return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years' worth of sailors`);
+        if (unit === 'treasury') {
+          return li(n2 >= 0 ? `Gain ${G(fmtNum(v))} in the treasury` : `Lose ${R(fmtNum(-n2))} from the treasury`);
+        }
+        if (unit === 'yos') {
+          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years' worth of sailors`);
+        }
         const shown = mult ? String(Math.round(n2 * mult * 100) / 100) : v;
         return li(`${signed(shown, inv, mult === 100 ? '%' : '')} ${label}`);
       }
-      if (VAL_E[k] && !Array.isArray(v)) return li(capFirst(VAL_E[k](v)));
+      if (VAL_E[k] && !Array.isArray(v)) {
+        return li(capFirst(VAL_E[k](v)));
+      }
     }
     // effects/triggers that make sense in both
-    if (BOTH[k] && !Array.isArray(v)) return li(BOTH[k](v, ctx));
+    if (BOTH[k] && !Array.isArray(v)) {
+      return li(BOTH[k](v, ctx));
+    }
 
     return fallback(n, ctx);
   }
 
   function wrapScripted(name: string, items: string[], ctx: Ctx): Out {
-    if (!items.length) return null;
-    if (ctx.opts.markScripted) return li(`<span class="scripted" title="scripted ${ctx.mode}: ${esc(name)}">${esc(name)}:</span>`, ul(items));
+    if (!items.length) {
+      return null;
+    }
+    if (ctx.opts.markScripted) {
+      return li(`<span class="scripted" title="scripted ${ctx.mode}: ${esc(name)}">${esc(name)}:</span>`, ul(items));
+    }
     return items;
   }
 
@@ -849,9 +1082,13 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     estate_territory: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} land share is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'territory')))}%`) : undefined,
     trade_share: (v, ctx) => Array.isArray(v) ? li(`${country(PDX.get(v, 'country'))} has ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'share')))}% of the trade power here`) : undefined,
     has_global_modifier_value: (v, ctx) => {
-      if (!Array.isArray(v)) return undefined;
+      if (!Array.isArray(v)) {
+        return undefined;
+      }
       const which = PDX.get(v, 'which'), raw = PDX.get(v, 'value');
-      if (!isNum(raw)) return li(`${modifierName(which)} is ${cmp('=', ctx.neg)} ${Y(esc(raw))}`);
+      if (!isNum(raw)) {
+        return li(`${modifierName(which)} is ${cmp('=', ctx.neg)} ${Y(esc(raw))}`);
+      }
       // shown like a modifier: 0.4 -> +40%
       const pct = isPercentModifier(String(which), raw);
       const shown = String(Math.round(parseFloat(String(raw)) * (pct ? 100 : 1) * 100) / 100);
@@ -866,15 +1103,27 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     has_spy_network_from: (v, ctx) => Array.isArray(v) ? li(`Has a spy network of ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))} from ${country(PDX.get(v, 'who'))}`) : undefined,
     has_spy_network_in: (v, ctx) => Array.isArray(v) ? li(`Our spy network in ${country(PDX.get(v, 'who'))} is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))}`) : undefined,
     employed_advisor: (v, ctx) => {
-      if (!Array.isArray(v)) return undefined;
+      if (!Array.isArray(v)) {
+        return undefined;
+      }
       const type = PDX.get(v, 'type'), cat = PDX.get(v, 'category'), skill = PDX.get(v, 'skill');
       const culture = PDX.get(v, 'culture'), religion = PDX.get(v, 'religion'), group = PDX.get(v, 'culture_group');
       const CAT: Record<string, string> = { adm: 'administrative', dip: 'diplomatic', mil: 'military' };
       const words = [];
-      if (skill) words.push(`level ${Y(esc(skill))}`);
-      for (const x of [culture, group, religion]) if (x) words.push(Y(isRoot(x) ? 'our' : locName(x)));
-      if (type) words.push(Y(locName(type)));
-      else words.push((cat ? (CAT[String(cat)] || esc(cat)) + ' ' : '') + 'advisor');
+      if (skill) {
+        words.push(`level ${Y(esc(skill))}`);
+      }
+      for (const x of [culture, group, religion]) {
+        if (x) {
+          words.push(Y(isRoot(x) ? 'our' : locName(x)));
+        }
+      }
+      if (type) {
+        words.push(Y(locName(type)));
+      }
+      else {
+        words.push((cat ? (CAT[String(cat)] || esc(cat)) + ' ' : '') + 'advisor');
+      }
       const phrase = words.join(' ');
       return li(`${ctx.neg ? 'Does NOT employ' : 'Employs'} ${an(phrase)} ${phrase}`);
     },
@@ -885,7 +1134,9 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     is_subject_of_type_with_overlord: (v, ctx) => Array.isArray(v) ? li(`Is ${an(locName(PDX.get(v, 'type')))} ${Y(locName(PDX.get(v, 'type')))} of ${country(PDX.get(v, 'who'))}`) : undefined,
     has_privateer_share_in_trade_node: (v, ctx) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} has a privateering share of ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'share')))}%`) : undefined,
     num_of_units_in_province: (v, ctx) => {
-      if (!Array.isArray(v)) return undefined;
+      if (!Array.isArray(v)) {
+        return undefined;
+      }
       const who = PDX.get(v, 'who') || 'ROOT', type = PDX.get(v, 'type');
       // province scope: the province stays the subject
       const amt = `${ctx.neg ? 'fewer than' : 'at least'} ${Y(fmtNum(PDX.get(v, 'amount') || 1))}`, kind = `${type ? locName(type) + ' ' : ''}regiments`;
@@ -913,18 +1164,35 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     production_leader: (v, ctx) => Array.isArray(v) ? li(`${ctx.neg ? 'Is NOT' : 'Is'} the largest producer of ${Y(locName(PDX.get(v, 'trade_goods')))}`) : undefined,
     trade_goods_produced_amount: (v, ctx) => Array.isArray(v) ? li(`Produces ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'amount')))} ${Y(locName(PDX.get(v, 'trade_goods')))}`) : undefined,
     is_in_war: (v, ctx) => {
-      if (!Array.isArray(v)) return undefined;
+      if (!Array.isArray(v)) {
+        return undefined;
+      }
       const all = (key: string) => v.filter(x => x.k === key && !Array.isArray(x.v)).map(x => country(x.v));
       const list = (a: string[]) => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
       const parts = [];
       const al = all('attacker_leader'), dl = all('defender_leader');
-      if (al.length) parts.push(`${list(al)} leading the attack`);
-      if (dl.length) parts.push(`${list(dl)} leading the defense`);
+      if (al.length) {
+        parts.push(`${list(al)} leading the attack`);
+      }
+      if (dl.length) {
+        parts.push(`${list(dl)} leading the defense`);
+      }
       const att = all('attackers'), def = all('defenders'), par = all('participants');
-      if (att.length) parts.push(`${list(att)} attacking`);
-      if (def.length) parts.push(`${list(def)} defending`);
-      if (par.length) parts.push(`${list(par)} taking part`);
-      for (const key of ['casus_belli', 'war_goal']) { const x = PDX.get(v, key); if (x) parts.push(`${key === 'war_goal' ? 'war goal' : 'casus belli'} ${Y(locName(x))}`); }
+      if (att.length) {
+        parts.push(`${list(att)} attacking`);
+      }
+      if (def.length) {
+        parts.push(`${list(def)} defending`);
+      }
+      if (par.length) {
+        parts.push(`${list(par)} taking part`);
+      }
+      for (const key of ['casus_belli', 'war_goal']) {
+        const x = PDX.get(v, key);
+        if (x) {
+          parts.push(`${key === 'war_goal' ? 'war goal' : 'casus belli'} ${Y(locName(x))}`);
+        }
+      }
       const known = /^(attacker_leader|defender_leader|attackers|defenders|participants|casus_belli|war_goal)$/;
       const rest = v.filter(x => !known.test(x.k));
       // common mission shape: we lead the attack, others named as participants
@@ -947,7 +1215,9 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   });
 
   function countWith(what: string, v: Value, ctx: Ctx): Out {
-    if (!Array.isArray(v)) return undefined;
+    if (!Array.isArray(v)) {
+      return undefined;
+    }
     const val = PDX.get(v, 'value') || PDX.get(v, 'amount') || '1';
     const rest = v.filter(x => x.k !== 'value' && x.k !== 'amount');
     return li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(val))} ${what} with:`, ul(block(rest, sub(ctx, { neg: false, scope: 'province', here: undefined })), 'cond'));
@@ -955,20 +1225,26 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
   function modEffect(kind: string): Special {
     return (v, ctx) => {
-      if (!Array.isArray(v)) return li(`Gain the ${kind} modifier ${Y(locName(v))}`, modifierBlock(v, ctx));
+      if (!Array.isArray(v)) {
+        return li(`Gain the ${kind} modifier ${Y(locName(v))}`, modifierBlock(v, ctx));
+      }
       const name = PDX.get(v, 'name');
       const hidden = PDX.get(v, 'hidden') === 'yes';
       const desc = PDX.get(v, 'desc');
       const forTxt = forDuration(v);
       const extra = desc && Loc.raw(desc) ? `<div class="moddesc">${Loc.format(Loc.raw(desc))}</div>` : '';
-      if (hidden && !ctx.opts.showHidden) return null;
+      if (hidden && !ctx.opts.showHidden) {
+        return null;
+      }
       return li(`Gain the ${kind} modifier ${Y(locName(name))}${forTxt}:`, modifierBlock(name, ctx) + extra, hidden ? 'hidden' : '');
     };
   }
 
   function eventName(id: unknown): string {
     const ev = Data.events.get(String(id));
-    if (ev && Loc.raw(ev.title) !== undefined) return Y(Loc.format(Loc.raw(ev.title)));
+    if (ev && Loc.raw(ev.title) !== undefined) {
+      return Y(Loc.format(Loc.raw(ev.title)));
+    }
     return code(id);
   }
 
@@ -978,7 +1254,9 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     add_disaster_modifier: modEffect('disaster'),
     country_event: (v, ctx) => eventEffect(v, ctx, 'country'), province_event: (v, ctx) => eventEffect(v, ctx, 'province'), country_event_with_insight: (v, ctx) => eventEffect(v, ctx, 'country'),
     define_advisor: (v, ctx) => {
-      if (!Array.isArray(v)) return undefined;
+      if (!Array.isArray(v)) {
+        return undefined;
+      }
       const type = PDX.get(v, 'type'), skill = PDX.get(v, 'skill'), cm = PDX.get(v, 'cost_multiplier'), disc = PDX.get(v, 'discount'), name = PDX.get(v, 'name');
       // like the game: "The <culture> <religion> <Type>, <Name>, joins your court. (Skill 3, <bonus>) This advisor is 75% cheaper ..."
       const fixed = (x: unknown) => x != null && Loc.raw(String(x)) !== undefined && !isRoot(String(x)) && !SCOPES[String(x)] ? Y(locName(x)) + ' ' : '';
@@ -986,9 +1264,13 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
       let s = name ? `The ${who}, ${Y(esc(name))}, joins our court` : `${/^[AEIOU]/i.test(who.replace(/<[^>]*>/g, '')) ? 'An' : 'A'} ${who} joins our court`;
       const def = Data.advisorTypes.get(String(type));
       const info = [...(skill ? [`Skill ${Y(skill)}`] : []), ...(def ? modifierLines(def) : [])];
-      if (info.length) s += ` (${info.join(', ')})`;
+      if (info.length) {
+        s += ` (${info.join(', ')})`;
+      }
       const cheaper = cm && parseFloat(String(cm)) < 1 ? Math.round((1 - parseFloat(String(cm))) * 100) : disc === 'yes' ? 50 : 0;
-      if (cheaper) s += ` and is ${G(cheaper + '%')} cheaper to employ`;
+      if (cheaper) {
+        s += ` and is ${G(cheaper + '%')} cheaper to employ`;
+      }
       return li(s);
     },
     define_general: (v, ctx) => leader(v, 'general'), define_admiral: (v, ctx) => leader(v, 'admiral'), define_conquistador: (v, ctx) => leader(v, 'conquistador'), define_explorer: (v, ctx) => leader(v, 'explorer'),
@@ -1012,7 +1294,9 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     add_faction_influence: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'influence'))} ${Y(locName(PDX.get(v, 'faction')))} faction influence`) : undefined,
     // the game: "Enact The Mudaliar System Tier 7 Government Reform. Gives the following effects: Reform Modifiers: ..."
     add_government_reform: (v) => {
-      if (Array.isArray(v)) return undefined;
+      if (Array.isArray(v)) {
+        return undefined;
+      }
       const tier = Data.reformTiers.get(String(v)), def = Data.reforms.get(String(v));
       const lines = def ? modifierLines(PDX.get(def, 'modifiers')) : [];
       return li(`Enact ${Y(locName(v))}${tier ? `, a Tier ${Y(tier)} government reform` : ' (government reform)'}${lines.length ? ':' : ''}`,
@@ -1059,23 +1343,33 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     const d = Array.isArray(v) ? PDX.get(v, 'days') : null;
     const rnd = Array.isArray(v) ? PDX.get(v, 'random') : null;
     let s = `Trigger the ${kind === 'province' ? 'province ' : ''}event ${eventName(id)}`;
-    if (d && d !== '0') s += ` in ${Y(days(d))}`;
-    if (rnd) s += ` (plus up to ${days(rnd)})`;
+    if (d && d !== '0') {
+      s += ` in ${Y(days(d))}`;
+    }
+    if (rnd) {
+      s += ` (plus up to ${days(rnd)})`;
+    }
     return li(s + ` <span class="dim">(${esc(id)})</span>`);
   }
   function leaderStats(v: Value): string {
-    if (!Array.isArray(v)) return '';
+    if (!Array.isArray(v)) {
+      return '';
+    }
     const parts: string[] = [];
     for (const k of ['adm', 'dip', 'mil', 'fire', 'shock', 'manuever', 'siege']) {
       const x = PDX.get(v, k);
-      if (x != null) parts.push(`${k} ${Y(esc(x))}`);
+      if (x != null) {
+        parts.push(`${k} ${Y(esc(x))}`);
+      }
     }
     const nm = PDX.get(v, 'name');
     return (nm ? ` named ${Y(esc(nm))}` : '') + (parts.length ? ' (' + parts.join(', ') + ')' : '');
   }
   function leader(v: Value, what: string): Out {
     const art = /^[aeiou]/.test(what) ? 'an' : 'a';
-    if (!Array.isArray(v)) return li(`Gain ${art} ${what}`);
+    if (!Array.isArray(v)) {
+      return li(`Gain ${art} ${what}`);
+    }
     const tr = PDX.get(v, 'tradition');
     return li(`Gain ${art} ${what}${leaderStats(v)}${tr ? ` with ${Y(esc(tr))} tradition` : ''}`);
   }
@@ -1098,11 +1392,17 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
         const pos = (v === 'yes') !== !!ctx.neg;
         return li(pos ? label : 'NOT: ' + label, '', 'unknown');
       }
-      if (isNum(v)) return li(`${label} is ${cmp(op, ctx.neg)} ${Y(fmtNum(v))}`, '', 'unknown');
+      if (isNum(v)) {
+        return li(`${label} is ${cmp(op, ctx.neg)} ${Y(fmtNum(v))}`, '', 'unknown');
+      }
       return li(`${ctx.neg ? 'NOT: ' : ''}${label}: ${isTag(v) || SCOPE_WORDS[String(v)] ? country(v) : Y(locName(v))}`, '', 'unknown');
     }
-    if (v === 'yes') return li(label, '', 'unknown');
-    if (isNum(v)) return li(`${label}: ${signed(v)}`, '', 'unknown');
+    if (v === 'yes') {
+      return li(label, '', 'unknown');
+    }
+    if (isNum(v)) {
+      return li(`${label}: ${signed(v)}`, '', 'unknown');
+    }
     return li(`${label}: ${isTag(v) || SCOPE_WORDS[String(v)] ? country(v) : Y(locName(v))}`, '', 'unknown');
   }
 
@@ -1123,9 +1423,13 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
 // "which = X value = Y" or the short form "X = Y"
 function varPair(v: Value): [string, string] {
-  if (!Array.isArray(v)) return [String(v), ''];
+  if (!Array.isArray(v)) {
+    return [String(v), ''];
+  }
   const w = PDX.get(v, 'which'), x = PDX.get(v, 'value');
-  if (w !== undefined) return [String(w), x !== undefined ? String(x) : ''];
+  if (w !== undefined) {
+    return [String(w), x !== undefined ? String(x) : ''];
+  }
   const first = v.find(n => n.op && !Array.isArray(n.v));
   return first ? [first.k, String(first.v)] : ['?', ''];
 }

@@ -9,15 +9,23 @@ export function clearSprites() { cache.clear(); }
 /** Promise of a data: URL for a sprite name (and frame), or null if it can't be found */
 export function spriteURL(name: string, frame = 0): Promise<string | null> {
   const k = name + '#' + frame;
-  if (!cache.has(k)) cache.set(k, Data.sprite(name, frame).then(c => c ? c.toDataURL() : null));
+  if (!cache.has(k)) {
+    cache.set(k, Data.sprite(name, frame).then(c => c ? c.toDataURL() : null));
+  }
   return cache.get(k)!;
 }
 
 /** The sprite name for a mission's `icon`, or null */
 export function iconSpriteName(icon: unknown): string | null {
-  if (!icon || typeof icon !== 'string') return null;
-  if (Data.sprites.has(icon)) return icon;
-  if (Data.sprites.has('GFX_' + icon)) return 'GFX_' + icon;
+  if (!icon || typeof icon !== 'string') {
+    return null;
+  }
+  if (Data.sprites.has(icon)) {
+    return icon;
+  }
+  if (Data.sprites.has('GFX_' + icon)) {
+    return 'GFX_' + icon;
+  }
   return null;
 }
 
@@ -37,12 +45,19 @@ export async function loadChrome(): Promise<Chrome> {
 
 /** Fill in the £icon£ placeholders (<span class="ticon" data-icon>) inside generated text */
 export function hydrateIcons(root: HTMLElement | null | undefined) {
-  if (!root) return;
+  if (!root) {
+    return;
+  }
   for (const el of root.querySelectorAll<HTMLElement>('.ticon[data-icon]')) {
     const name = el.dataset.icon ?? '';
     el.removeAttribute('data-icon');
     const cand = ['GFX_text_' + name, 'GFX_' + name, name].find(n => Data.sprites.has(n));
-    if (!cand) { el.textContent = ''; continue; }
-    spriteURL(cand).then(u => { if (u) el.innerHTML = `<img src="${u}" alt="${Loc.esc(name)}">`; });
+    if (!cand) {
+      el.textContent = '';
+      continue;
+    }
+    void spriteURL(cand).then(u => { if (u) {
+      el.innerHTML = `<img src="${u}" alt="${Loc.esc(name)}">`;
+    } });
   }
 }

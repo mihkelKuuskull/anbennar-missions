@@ -34,10 +34,15 @@ export const PDX = (() => {
     while (i < n) {
       const c = text.charCodeAt(i);
       // whitespace
-      if (c <= 32 || c === 0xfeff) { i++; continue; }
+      if (c <= 32 || c === 0xfeff) {
+        i++;
+        continue;
+      }
       // comment
       if (c === 35 /* # */) {
-        while (i < n && text.charCodeAt(i) !== 10) i++;
+        while (i < n && text.charCodeAt(i) !== 10) {
+          i++;
+        }
         continue;
       }
       if (c === 123 /* { */ || c === 125 /* } */) {
@@ -50,8 +55,14 @@ export const PDX = (() => {
         let s = '';
         while (j < n) {
           const cj = text.charCodeAt(j);
-          if (cj === 92 && j + 1 < n && text.charCodeAt(j + 1) === 34) { s += '"'; j += 2; continue; }
-          if (cj === 34) break;
+          if (cj === 92 && j + 1 < n && text.charCodeAt(j + 1) === 34) {
+            s += '"';
+            j += 2;
+            continue;
+          }
+          if (cj === 34) {
+            break;
+          }
           s += text[j];
           j++;
         }
@@ -62,7 +73,10 @@ export const PDX = (() => {
       if (c === 61 || c === 60 || c === 62 || c === 33 || c === 63) {
         let op: (typeof OPS)[number] | null = null;
         for (const o of OPS) {
-          if (text.startsWith(o, i)) { op = o; break; }
+          if (text.startsWith(o, i)) {
+            op = o;
+            break;
+          }
         }
         if (op) {
           toks.push({ t: 'op', v: op === '==' ? '=' : op, p: i });
@@ -74,11 +88,17 @@ export const PDX = (() => {
       let j = i;
       while (j < n) {
         const cj = text.charCodeAt(j);
-        if (cj <= 32 || cj === 123 || cj === 125 || cj === 61 || cj === 60 || cj === 62 || cj === 35 || cj === 34) break;
-        if ((cj === 33 || cj === 63) && text.charCodeAt(j + 1) === 61) break;
+        if (cj <= 32 || cj === 123 || cj === 125 || cj === 61 || cj === 60 || cj === 62 || cj === 35 || cj === 34) {
+          break;
+        }
+        if ((cj === 33 || cj === 63) && text.charCodeAt(j + 1) === 61) {
+          break;
+        }
         j++;
       }
-      if (j === i) j = i + 1;
+      if (j === i) {
+        j = i + 1;
+      }
       toks.push({ t: 's', v: text.slice(i, j), p: i });
       i = j;
     }
@@ -94,7 +114,10 @@ export const PDX = (() => {
       while (pos < toks.length) {
         const tk = toks[pos];
         if (tk.t === '}') {
-          if (depth > 0) { pos++; return out; }
+          if (depth > 0) {
+            pos++;
+            return out;
+          }
           pos++; // stray closing brace at top level: ignore
           continue;
         }
@@ -106,7 +129,11 @@ export const PDX = (() => {
           out.push({ k: '', op: '=', v, s: start, e: prevEnd() });
           continue;
         }
-        if (tk.t === 'op') { pos++; continue; } // stray operator
+        // stray operator
+        if (tk.t === 'op') {
+          pos++;
+          continue;
+        }
         // string token
         const nx = toks[pos + 1];
         if (nx && nx.t === 'op') {
@@ -114,7 +141,10 @@ export const PDX = (() => {
           const op = nx.v;
           pos += 2;
           const vt = toks[pos];
-          if (!vt) { out.push({ k: key, op, v: '' }); break; }
+          if (!vt) {
+            out.push({ k: key, op, v: '' });
+            break;
+          }
           if (vt.t === '{') {
             pos++;
             const start = vt.p + 1;
@@ -153,21 +183,37 @@ export const PDX = (() => {
 
   // ---- helpers for working with parsed nodes ----
   function get(block: MaybeBlock, key: string): Value | undefined {
-    if (!Array.isArray(block)) return undefined;
-    for (const n of block) if (n.k === key && n.op) return n.v;
+    if (!Array.isArray(block)) {
+      return undefined;
+    }
+    for (const n of block) {
+      if (n.k === key && n.op) {
+        return n.v;
+      }
+    }
     return undefined;
   }
   function getAll(block: MaybeBlock, key: string): Value[] {
-    if (!Array.isArray(block)) return [];
+    if (!Array.isArray(block)) {
+      return [];
+    }
     return block.filter((n): n is KeyNode => n.k === key && !!n.op).map(n => n.v);
   }
   function getNode(block: MaybeBlock, key: string): KeyNode | undefined {
-    if (!Array.isArray(block)) return undefined;
-    for (const n of block) if (n.k === key && n.op) return n;
+    if (!Array.isArray(block)) {
+      return undefined;
+    }
+    for (const n of block) {
+      if (n.k === key && n.op) {
+        return n;
+      }
+    }
     return undefined;
   }
   function bareValues(block: MaybeBlock): string[] {
-    if (!Array.isArray(block)) return [];
+    if (!Array.isArray(block)) {
+      return [];
+    }
     return block.filter(n => n.op === null).map(n => n.k);
   }
 

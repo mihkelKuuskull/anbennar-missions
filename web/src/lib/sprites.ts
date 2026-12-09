@@ -4,10 +4,12 @@ import { Loc } from './loc';
 
 const cache = new Map<string, Promise<string | null>>();
 
-export function clearSprites() { cache.clear(); }
+export function clearSprites() {
+  cache.clear();
+}
 
 /** Promise of a data: URL for a sprite name (and frame), or null if it can't be found */
-export function spriteURL(name: string, frame = 0): Promise<string | null> {
+export function spriteURL(name: string, frame = 0) {
   const k = name + '#' + frame;
   if (!cache.has(k)) {
     cache.set(k, Data.sprite(name, frame).then(c => c ? c.toDataURL() : null));
@@ -16,7 +18,7 @@ export function spriteURL(name: string, frame = 0): Promise<string | null> {
 }
 
 /** The sprite name for a mission's `icon`, or null */
-export function iconSpriteName(icon: unknown): string | null {
+export function iconSpriteName(icon: unknown) {
   if (!icon || typeof icon !== 'string') {
     return null;
   }

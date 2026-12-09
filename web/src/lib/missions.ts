@@ -14,7 +14,7 @@ export type CountryIndex = Map<string, Country>;
  * origins is null for a series the tag always has, or the Set of tags it must have been
  * (formed from) for the series to apply.
  */
-export function buildCountryIndex(): CountryIndex {
+export function buildCountryIndex() {
   const index: CountryIndex = new Map();
   for (const f of Data.missionFiles) {
     for (const s of f.series) {
@@ -34,11 +34,11 @@ export function buildCountryIndex(): CountryIndex {
 }
 
 /** The series a country has when it was `origin` (null: none of its listed origins). */
-export const seriesFor = (country: Country | null | undefined, origin: string | null): Series[] =>
+export const seriesFor = (country: Country | null | undefined, origin: string | null) =>
   country ? country.entries.filter(e => !e.origins || (origin != null && e.origins.has(origin))).map(e => e.series) : [];
 
 /** The origin to show when none was picked: the first one, so a formed nation isn't shown bare. */
-export const defaultOrigin = (country: Country | null | undefined): string | null => country?.origins[0] ?? null;
+export const defaultOrigin = (country: Country | null | undefined) => country?.origins[0] ?? null;
 
 export const countryName = (t: string) => Loc.plain(Loc.raw(t) || t);
 export const missionTitle = (m: Mission) => Loc.plain(Loc.raw(m.name + '_title') || Describe.humanize(m.name));
@@ -112,6 +112,7 @@ export function magicNeeds(series: Series[]): MagicNeeds {
       }
     }
   }
+
   function walkEffect(block: MaybeBlock, m: Mission) {
     if (!Array.isArray(block)) {
       return;
@@ -142,7 +143,7 @@ export function magicNeeds(series: Series[]): MagicNeeds {
 }
 
 // ---------- the mission graph ----------
-export function ancestors(name: string, acc = new Set<string>()): Set<string> {
+export function ancestors(name: string, acc = new Set<string>()) {
   const m = Data.missionIndex.get(name);
   if (!m) {
     return acc;
@@ -155,7 +156,8 @@ export function ancestors(name: string, acc = new Set<string>()): Set<string> {
   }
   return acc;
 }
-export function dependents(name: string): Mission[] {
+
+export function dependents(name: string) {
   const out: Mission[] = [];
   for (const m of Data.missionIndex.values()) {
     if (m.required.includes(name)) {
@@ -164,7 +166,8 @@ export function dependents(name: string): Mission[] {
   }
   return out;
 }
-export function descendants(name: string, acc = new Set<string>()): Set<string> {
+
+export function descendants(name: string, acc = new Set<string>()) {
   for (const m of dependents(name)) {
     if (!acc.has(m.name)) {
       acc.add(m.name);
@@ -176,19 +179,20 @@ export function descendants(name: string, acc = new Set<string>()): Set<string> 
 
 // ---------- describing missions (HTML) ----------
 const descOpts = { showHidden: false, markScripted: false };
-export function describeSection(block: MaybeBlock, mode: Mode, scope: string): string {
+export function describeSection(block: MaybeBlock, mode: Mode, scope: string) {
   if (!Array.isArray(block) || !block.length) {
     return '<div class="dim">None</div>';
   }
   return Describe.describe(block, mode, { ...descOpts, scope }) || '<div class="dim">Nothing visible (only hidden script)</div>';
 }
-export function missionDesc(m: Mission): string {
+
+export function missionDesc(m: Mission) {
   const d = Loc.raw(m.name + '_desc');
   return d ? Loc.format(d, { icon: Describe.icon }) : '';
 }
 
 /** Tooltip for a mission. part: null (everything), 'trigger' or 'effect'. isShown(name): is it in the visible tree? */
-export function missionTooltip(m: Mission, part: 'trigger' | 'effect' | null, isShown: (name: string) => boolean): string {
+export function missionTooltip(m: Mission, part: 'trigger' | 'effect' | null, isShown: (name: string) => boolean) {
   let h = '';
   if (!part) {
     h += `<div class="tt-title">${missionTitleHTML(m)}</div>`;

@@ -77,7 +77,7 @@ function isReplaced(dir: string) {
 }
 
 // Layered file listing: mod files override vanilla files with the same relative path.
-async function layered(dir: string, ext: string): Promise<LayeredFile[]> {
+async function layered(dir: string, ext: string) {
   const out = new Map<string, LayeredFile>();
   const add = async (fs: AppFS | null, src: Source) => {
     if (!fs) {
@@ -98,7 +98,7 @@ async function layered(dir: string, ext: string): Promise<LayeredFile[]> {
   return [...out.values()].sort((a, b) => a.path.toLowerCase() < b.path.toLowerCase() ? -1 : 1);
 }
 
-async function readText(fs: AppFS, path: string): Promise<string> {
+async function readText(fs: AppFS, path: string) {
   const b = await fs.readBytes(path);
   return b ? PDX.decode(new Uint8Array(b)) : '';
 }
@@ -326,7 +326,7 @@ async function loadEvents(progress: Progress) {
 }
 
 // ---- missions ----
-function parseMissionFile(text: string): Series[] {
+function parseMissionFile(text: string) {
   const ast = PDX.parse(text);
   const series: Series[] = [];
   for (const n of ast) {
@@ -387,7 +387,7 @@ function parseMissionFile(text: string): Series[] {
 // means "F78, but only if it was U13", i.e. a branch a formed nation keeps from its origin.
 // Elsewhere tag / was_tag / is_or_was_tag count as plain tags. Negated blocks are skipped.
 type StrNode = KeyNode & { v: string };
-function extractTagOrigins(block: MaybeBlock): TagOrigins {
+function extractTagOrigins(block: MaybeBlock) {
   const out: TagOrigins = new Map();
   const always = (t: string) => out.set(t, null);
   const fromOrigin = (t: string, origins: string[]) => {
@@ -466,7 +466,7 @@ async function loadMissions(progress: Progress) {
 }
 
 // ---- images ----
-async function resolveTexture(tex: string): Promise<{ buf: ArrayBuffer; path: string } | null> {
+async function resolveTexture(tex: string) {
   for (const fs of [Data.mod, Data.vanilla]) {
     if (!fs) {
       continue;
@@ -489,7 +489,7 @@ async function resolveTexture(tex: string): Promise<{ buf: ArrayBuffer; path: st
 }
 
 // Returns a canvas for a sprite name (optionally a frame index), or null
-function sprite(name: string, frameIndex = 0): Promise<HTMLCanvasElement | null> {
+function sprite(name: string, frameIndex = 0) {
   const key = name + '#' + frameIndex;
   const hit = Data.imageCache.get(key);
   if (hit) {
@@ -509,8 +509,9 @@ function sprite(name: string, frameIndex = 0): Promise<HTMLCanvasElement | null>
   Data.imageCache.set(key, p);
   return p;
 }
+
 /** A canvas for a texture path (any of .dds / .tga / .png), or null */
-function texture(tex: string): Promise<HTMLCanvasElement | null> {
+function texture(tex: string) {
   const key = 'tex:' + tex.toLowerCase();
   const hit = Data.imageCache.get(key);
   if (hit) {

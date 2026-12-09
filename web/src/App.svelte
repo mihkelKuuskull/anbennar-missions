@@ -61,6 +61,7 @@
     }
     const p = savedPaths(); p[kind] = path || ''; localStorage.setItem('emv-paths', JSON.stringify(p));
   }
+
   async function pick(kind: FolderKind) {
     const title = kind === 'mod' ? 'Pick the mod folder (contains missions and localisation)' : 'Pick your Europa Universalis IV install folder';
     const path = await AppFS.invoke<string | null>('pick_folder', { title, start: savedPaths()[kind] || null });
@@ -69,6 +70,7 @@
       void load();
     }
   }
+
   async function restoreFolders() {
     try {
       const p = savedPaths();
@@ -134,6 +136,7 @@
       selected = null;
     }
   }
+
   function pickOrigin(o: string | null) {
     if (!view) {
       return;
@@ -144,6 +147,7 @@
       selected = null;
     }
   }
+
   async function select(name: string, scroll = false) {
     selected = name;
     if (!scroll) {
@@ -152,6 +156,7 @@
     await tick();
     document.querySelector(`.mission[data-m="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
   }
+
   // Follow a link to a mission: switch to a country whose tree contains it
   function jumpToMission(name: string) {
     if (!shown.has(name)) {
@@ -174,7 +179,10 @@
     }
     void select(name, true);
   }
-  function clearSelection() { selected = null; }
+
+  function clearSelection() {
+    selected = null;
+  }
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') {
@@ -189,12 +197,14 @@
       sidebar?.focus();
     }
   }
+
   // A click outside the folders panel closes it.
   function onclick(e: MouseEvent) {
     if (foldersOpen && !foldersEl?.contains(e.target as Node)) {
       foldersOpen = false;
     }
   }
+
   function moveTip(e: MouseEvent) {
     if (tip) {
       tip.x = e.clientX;

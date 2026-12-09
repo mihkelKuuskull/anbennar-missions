@@ -27,7 +27,7 @@ type Token =
 export const PDX = (() => {
   const OPS = ['<=', '>=', '!=', '?=', '==', '=', '<', '>'] as const;
 
-  function tokenize(text: string): Token[] {
+  function tokenize(text: string) {
     const toks: Token[] = [];
     const n = text.length;
     let i = 0;
@@ -105,11 +105,11 @@ export const PDX = (() => {
     return toks;
   }
 
-  function parse(text: string): Block {
+  function parse(text: string) {
     const toks = tokenize(text);
     let pos = 0;
 
-    function parseBlock(depth: number): Block {
+    function parseBlock(depth: number) {
       const out: Block = [];
       while (pos < toks.length) {
         const tk = toks[pos];
@@ -182,7 +182,7 @@ export const PDX = (() => {
   }
 
   // ---- helpers for working with parsed nodes ----
-  function get(block: MaybeBlock, key: string): Value | undefined {
+  function get(block: MaybeBlock, key: string) {
     if (!Array.isArray(block)) {
       return undefined;
     }
@@ -193,13 +193,15 @@ export const PDX = (() => {
     }
     return undefined;
   }
-  function getAll(block: MaybeBlock, key: string): Value[] {
+
+  function getAll(block: MaybeBlock, key: string) {
     if (!Array.isArray(block)) {
       return [];
     }
     return block.filter((n): n is KeyNode => n.k === key && !!n.op).map(n => n.v);
   }
-  function getNode(block: MaybeBlock, key: string): KeyNode | undefined {
+
+  function getNode(block: MaybeBlock, key: string) {
     if (!Array.isArray(block)) {
       return undefined;
     }
@@ -210,7 +212,8 @@ export const PDX = (() => {
     }
     return undefined;
   }
-  function bareValues(block: MaybeBlock): string[] {
+
+  function bareValues(block: MaybeBlock) {
     if (!Array.isArray(block)) {
       return [];
     }
@@ -220,7 +223,7 @@ export const PDX = (() => {
   // Decode bytes as UTF-8, falling back to Windows-1252 (EU4 script files are often ANSI)
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   const cp1252 = new TextDecoder('windows-1252');
-  function decode(bytes: Uint8Array): string {
+  function decode(bytes: Uint8Array) {
     try { return utf8.decode(bytes); } catch (e) { return cp1252.decode(bytes); }
   }
 

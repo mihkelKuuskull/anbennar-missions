@@ -28,9 +28,9 @@ type Special = (v: Value, ctx: Ctx, n: PNode) => Out;
 
 /** The table without its empty entries (entries left in to note that a key is deliberately not listed) */
 /** A value's children: none unless it's a block */
-const asBlock = (v: Value | null | undefined): Block => Array.isArray(v) ? v : [];
+const asBlock = (v: Value | null | undefined) => Array.isArray(v) ? v : [];
 
-function dropEmpty<T>(table: Record<string, T | null | undefined | ''>): Record<string, T> {
+function dropEmpty<T>(table: Record<string, T | null | undefined | ''>) {
   for (const k of Object.keys(table)) {
     if (!table[k]) {
       delete table[k];
@@ -48,10 +48,11 @@ export const Describe = (() => {
   const code = (s: unknown) => `<code>${esc(s)}</code>`;
 
   // ---------- naming helpers ----------
-  function humanize(k: unknown): string {
+  function humanize(k: unknown) {
     const s = String(k).replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
+
   function locName(k: unknown): string {
     if (k == null) {
       return '';
@@ -92,6 +93,7 @@ export const Describe = (() => {
     }
     return Y(locName(s));
   }
+
   function province(v: unknown): string {
     const s = String(v);
     if (isNum(s)) {
@@ -109,7 +111,7 @@ export const Describe = (() => {
   // upper-case the first visible letter of an HTML fragment ("[Root.Monarch.GetName] is…" -> "Our ruler is…")
   const capFirst = (h: unknown) => String(h).replace(/^((?:<[^>]*>|\s)*)([a-z])/, (m, a: string, b: string) => a + b.toUpperCase());
   // Special unit counts (num_of_rajput…): the game's HAVE_AT_LEAST_<UNIT>_THAN text names the unit ("War Artificer Regiments").
-  function unitName(k: string): string | null {
+  function unitName(k: string) {
     const u = k.replace(/^num_of_/, '').toUpperCase();
     for (const key of [u, u.replace(/S$/, ''), u + 'S']) {
       const m = Loc.plain(Loc.raw(`HAVE_AT_LEAST_${key}_THAN`) || '').match(/^Have at least \S+ (.+?)\.?\s*$/);
@@ -119,10 +121,11 @@ export const Describe = (() => {
     }
     return null;
   }
+
   // Mods rename the Papacy (Anbennar: "Rectorate"); take the name from ARE_PAPAL_CONTROLLER ("Are the Papal controller").
   // Same for Papal influence: PAPAL_INFLUENCE ("Rectorate Influence").
   // Same for cardinals: PAPACY_ACTIVE_CARDINALS ("Active Veridicals").
-  function papal(s: string): string {
+  function papal(s: string) {
     if (/Papal controller/.test(s)) {
       const m = Loc.plain(Loc.raw('ARE_PAPAL_CONTROLLER') || '').match(/^Are (?:the )?(.+?) controller$/i);
       if (m) {
@@ -147,14 +150,15 @@ export const Describe = (() => {
   // "Religion is the same as ours" / "… as that of Castanor"
   const sameAs = (v: unknown) => isRoot(v) ? Y('ours') : 'that of ' + country(v);
   const its = (v: unknown) => isRoot(v) ? 'our' : 'its';
-  function fmtNum(v: unknown): string {
+  function fmtNum(v: unknown) {
     const n = parseFloat(String(v));
     if (isNaN(n)) {
       return esc(v);
     }
     return String(Math.round(n * 1000) / 1000);
   }
-  function signed(v: unknown, invert = false, suffix = ''): string {
+
+  function signed(v: unknown, invert = false, suffix = '') {
     const n = parseFloat(String(v));
     if (isNaN(n)) {
       return Y(esc(v));
@@ -162,7 +166,8 @@ export const Describe = (() => {
     const t = (n > 0 ? '+' : '') + fmtNum(v) + suffix;
     return (n >= 0) !== invert ? G(t) : R(t);
   }
-  function days(d: unknown): string {
+
+  function days(d: unknown) {
     const n = parseInt(String(d));
     if (isNaN(n)) {
       return esc(d);
@@ -181,7 +186,8 @@ export const Describe = (() => {
     }
     return `${n} days`;
   }
-  function duration(block: Val): string | null {
+
+  function duration(block: Val) {
     const d = PDX.get(block, 'duration'), y = PDX.get(block, 'years'), m = PDX.get(block, 'months'), dd = PDX.get(block, 'days');
     if (y != null) {
       return `${fmtNum(y)} years`;
@@ -198,19 +204,21 @@ export const Describe = (() => {
     }
     return null;
   }
+
   /** " for 0.0% of the cost, and 25.0% of the time" (both default to the full amount) */
-  function costAndTime(v: Val): string {
+  function costAndTime(v: Val) {
     const pct = (x: unknown) => Y((parseFloat(String(x ?? 1)) * 100).toFixed(1) + '%');
     return ` for ${pct(PDX.get(v, 'cost'))} of the cost, and ${pct(PDX.get(v, 'speed'))} of the time`;
   }
+
   /** ' for 10 years', ' until the end of the game' or '' */
-  function forDuration(block: Val): string {
+  function forDuration(block: Val) {
     const d = duration(block);
     return !d ? '' : d === days(-1) ? ' ' + d : ` for ${Y(d)}`;
   }
 
   // comparison words for numeric triggers (EU4 '=' means '>=')
-  function cmp(op: string | null, neg?: boolean): string {
+  function cmp(op: string | null, neg?: boolean) {
     let w = ({ '=': 'at least', '>=': 'at least', '>': 'more than', '<': 'less than', '<=': 'at most', '!=': 'not', '?=': 'at least' } as Record<string, string>)[op ?? ''] || 'at least';
     if (neg) {
       w = ({ 'at least': 'less than', 'more than': 'at most', 'less than': 'at least', 'at most': 'more than', 'not': 'exactly' } as Record<string, string>)[w];
@@ -218,7 +226,7 @@ export const Describe = (() => {
     return w;
   }
 
-  function negate(s: string): string {
+  function negate(s: string) {
     const rules: [RegExp, string][] = [
       [/^Is /, 'Is NOT '], [/^Are /, 'Are NOT '], [/^Was /, 'Was NOT '], [/^Has /, 'Does NOT have '], [/^Have /, 'Do NOT have '],
       [/^Owns /, 'Does NOT own '], [/^Controls /, 'Does NOT control '], [/^Can /, 'Can NOT '], [/^Knows /, 'Does NOT know '],
@@ -247,7 +255,7 @@ export const Describe = (() => {
     diplomats: 'NUMBER_OF_DIPLOMATS',
     missionaries: 'NUMBER_OF_MISSIONARIES',
   };
-  function modifierName(k: unknown): string {
+  function modifierName(k: unknown) {
     k = String(k);
     // the engine's own names for some modifiers differ from the key: heavy_ship_power -> HEAVYSHIP_POWER,
     // local_manpower_modifier -> LOCAL_MANPOWER, num_accepted_cultures -> MODIFIER_ACCEPTED_CULTURES (before the
@@ -272,7 +280,8 @@ export const Describe = (() => {
     }
     return esc(humanize(k));
   }
-  function isPercentModifier(k: string, v: unknown): boolean {
+
+  function isPercentModifier(k: string, v: unknown) {
     const n = parseFloat(String(v));
     if (/^(yearly_army_professionalism|yearly_karma_decay)$/.test(k)) {
       return true;
@@ -291,7 +300,8 @@ export const Describe = (() => {
     }
     return Math.abs(n) < 1 && !Number.isInteger(n);
   }
-  function modifierLines(block: Val): string[] {
+
+  function modifierLines(block: Val) {
     if (!Array.isArray(block)) {
       return [];
     }
@@ -324,7 +334,8 @@ export const Describe = (() => {
     }
     return out.concat(last);
   }
-  function modifierBlock(name: unknown, ctx?: Ctx): string {
+
+  function modifierBlock(name: unknown, ctx?: Ctx) {
     const mb = Data.modifiers.get(String(name));
     const lines = mb ? modifierLines(mb) : [];
     const desc = Loc.raw('desc_' + name) || Loc.raw(name + '_desc');
@@ -462,7 +473,7 @@ export const Describe = (() => {
     culture_is_human: null, has_ever_humiliated: null,
   });
 
-  function missionTitle(name: string): string {
+  function missionTitle(name: string) {
     const r = Loc.raw(name + '_title');
     return r !== undefined ? Loc.format(r) : esc(humanize(name));
   }
@@ -550,15 +561,16 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   });
 
   // ---------- context / rendering ----------
-  function li(html: string, children?: string, cls?: string): string {
+  function li(html: string, children?: string, cls?: string) {
     return `<li${cls ? ` class="${cls}"` : ''}>${html}${children || ''}</li>`;
   }
-  function ul(items: (string | null | undefined)[], cls?: string): string {
+
+  function ul(items: (string | null | undefined)[], cls?: string) {
     const s = items.filter(Boolean).join('');
     return s ? `<ul${cls ? ` class="${cls}"` : ''}>${s}</ul>` : '';
   }
 
-  function scriptedLookup(key: string, mode: Mode): ScriptedDef | undefined {
+  function scriptedLookup(key: string, mode: Mode) {
     if (mode === 'trigger') {
       return Data.scriptedTriggers.get(key);
     }
@@ -569,7 +581,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   }
 
   // EU4 scripted argument substitution: $arg$, $arg|default$, [[arg] ... ], [[!arg] ... ]
-  function substitute(text: string, args: Record<string, string>): string {
+  function substitute(text: string, args: Record<string, string>) {
     let t = text;
     // conditional blocks (may nest; loop until stable)
     for (let guard = 0; guard < 20; guard++) {
@@ -599,7 +611,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     return t;
   }
 
-  function expandScripted(def: ScriptedDef, value: Val): Block {
+  function expandScripted(def: ScriptedDef, value: Val) {
     const args: Record<string, string> = {};
     if (Array.isArray(value)) {
       for (const n of value) {
@@ -621,7 +633,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   }
 
   // Main: describe a block, returning an array of <li> strings.
-  function block(nodes: Val, ctx: Ctx): string[] {
+  function block(nodes: Val, ctx: Ctx) {
     if (!Array.isArray(nodes)) {
       return [];
     }
@@ -645,7 +657,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
   // see the if/else case in node(): the lines to show for an if + else pair whose branches are the same custom
   // tooltips but for a £yes£/£no£ mark, or null
-  function tooltipPair(ifV: Value | null, next: PNode | undefined, ctx: Ctx): string[] | null {
+  function tooltipPair(ifV: Value | null, next: PNode | undefined, ctx: Ctx) {
     if (!next || next.k.toLowerCase() !== 'else' || !Array.isArray(ifV) || !Array.isArray(next.v)) {
       return null;
     }
@@ -665,9 +677,11 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     return a.map(key => li(Loc.format(unmarked(key), { icon: icon }), '', 'custom'));
   }
 
-  function sub(ctx: Ctx, patch: Partial<Ctx>): Ctx { return Object.assign({}, ctx, patch, { depth: ctx.depth + 1 }); }
+  function sub(ctx: Ctx, patch: Partial<Ctx>): Ctx {
+    return Object.assign({}, ctx, patch, { depth: ctx.depth + 1 });
+  }
 
-  function limitAndBody(v: Val, ctx: Ctx, scopeKind?: string): { limit: string; body: Block } {
+  function limitAndBody(v: Val, ctx: Ctx, scopeKind?: string) {
     if (!Array.isArray(v)) {
       return { limit: '', body: [] };
     }
@@ -678,7 +692,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   }
 
   // a short limit (only "TAG exists" / simple yes-no checks) written on one line, or null
-  function inlineLimit(v: Val): string | null {
+  function inlineLimit(v: Val) {
     if (!Array.isArray(v)) {
       return null;
     }
@@ -693,7 +707,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     return null;
   }
 
-  function node(n: PNode, ctx: Ctx, siblings: Block, idx: number): Out {
+  function node(n: PNode, ctx: Ctx, siblings: Block, idx: number) {
     let k = n.k;
     const { v, op } = n;
     const mode = ctx.mode;
@@ -1039,7 +1053,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     return fallback(n, ctx);
   }
 
-  function wrapScripted(name: string, items: string[], ctx: Ctx): Out {
+  function wrapScripted(name: string, items: string[], ctx: Ctx) {
     if (!items.length) {
       return null;
     }
@@ -1214,7 +1228,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     total_development: undefined,
   });
 
-  function countWith(what: string, v: Value, ctx: Ctx): Out {
+  function countWith(what: string, v: Value, ctx: Ctx) {
     if (!Array.isArray(v)) {
       return undefined;
     }
@@ -1240,7 +1254,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     };
   }
 
-  function eventName(id: unknown): string {
+  function eventName(id: unknown) {
     const ev = Data.events.get(String(id));
     if (ev && Loc.raw(ev.title) !== undefined) {
       return Y(Loc.format(Loc.raw(ev.title)));
@@ -1338,7 +1352,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
   // keys that exist both natively and as a scripted name should keep native handling
   const NATIVE_OVERRIDE = new Set<string>([]);
 
-  function eventEffect(v: Value, ctx: Ctx, kind: string): Out {
+  function eventEffect(v: Value, ctx: Ctx, kind: string) {
     const id = Array.isArray(v) ? PDX.get(v, 'id') : v;
     const d = Array.isArray(v) ? PDX.get(v, 'days') : null;
     const rnd = Array.isArray(v) ? PDX.get(v, 'random') : null;
@@ -1351,7 +1365,8 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     }
     return li(s + ` <span class="dim">(${esc(id)})</span>`);
   }
-  function leaderStats(v: Value): string {
+
+  function leaderStats(v: Value) {
     if (!Array.isArray(v)) {
       return '';
     }
@@ -1365,7 +1380,8 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     const nm = PDX.get(v, 'name');
     return (nm ? ` named ${Y(esc(nm))}` : '') + (parts.length ? ' (' + parts.join(', ') + ')' : '');
   }
-  function leader(v: Value, what: string): Out {
+
+  function leader(v: Value, what: string) {
     const art = /^[aeiou]/.test(what) ? 'an' : 'a';
     if (!Array.isArray(v)) {
       return li(`Gain ${art} ${what}`);
@@ -1374,7 +1390,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     return li(`Gain ${art} ${what}${leaderStats(v)}${tr ? ` with ${Y(esc(tr))} tradition` : ''}`);
   }
 
-  function fallback(n: PNode, ctx: Ctx): Out {
+  function fallback(n: PNode, ctx: Ctx) {
     const k = n.k, v = n.v, op = n.op;
     const lk = Loc.raw(k);
     const label = lk && lk.trim() && lk.length < 60 && !/\$/.test(lk) ? Loc.format(lk) : esc(humanize(k));
@@ -1408,7 +1424,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
 
   // ---------- public ----------
   /** A block as a readable HTML list */
-  function describe(nodes: Val, mode: Mode, opts: DescribeOptions = {}): string {
+  function describe(nodes: Val, mode: Mode, opts: DescribeOptions = {}) {
     const ctx: Ctx = { mode, neg: false, depth: 0, scope: opts.scope || 'country', opts };
     return ul(block(nodes, ctx), 'tt');
   }

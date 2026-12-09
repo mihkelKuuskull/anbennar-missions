@@ -18,7 +18,9 @@ export const Loc = (() => {
     K: '#d0a060', V: '#b07cff', E: '#4fd1c5', L: '#d4b483', S: '#ff7070', U: '#9ecbff', '0': '#ffffff'
   };
 
-  function setColors(c: Record<string, string>) { colors = Object.assign({}, colors, c); }
+  function setColors(c: Record<string, string>) {
+    colors = Object.assign({}, colors, c);
+  }
 
   // priority: lower number = stronger. Only set if not already set by a stronger source.
   const prio = new Map<string, number>();
@@ -67,8 +69,11 @@ export const Loc = (() => {
   }
 
   // Keys come straight from script, so anything is accepted (a block just isn't found)
-  function has(key: unknown): boolean { return typeof key === 'string' && map.has(key); }
-  function raw(key: unknown): string | undefined {
+  function has(key: unknown) {
+    return typeof key === 'string' && map.has(key);
+  }
+
+  function raw(key: unknown) {
     if (key == null) {
       return undefined;
     }
@@ -93,7 +98,7 @@ export const Loc = (() => {
     'root.getmagesname': 'Mages', // Anbennar: the country's mage estate ("Mages", "Magisterium"…)
   };
 
-  function dynText(expr: string): string {
+  function dynText(expr: string) {
     const k = expr.trim().toLowerCase();
     if (DYN[k]) {
       return DYN[k];
@@ -121,7 +126,7 @@ export const Loc = (() => {
 
   // Convert EU4-formatted text to HTML.
   // opts.icon(name) -> html for £name£ icons; opts.depth internal recursion guard
-  function format(text: unknown, opts: FormatOptions = {}): string {
+  function format(text: unknown, opts: FormatOptions = {}) {
     if (text == null) {
       return '';
     }
@@ -218,7 +223,16 @@ export const Loc = (() => {
       .replace(/\\n/g, ' ');
   }
 
-  function clear() { map.clear(); lower.clear(); prio.clear(); }
+  function clear() {
+    map.clear();
+    lower.clear();
+    prio.clear();
+  }
 
-  return { addFile, has, raw, format, plain, esc, setColors, clear, get size() { return map.size; } };
+  return {
+    addFile, has, raw, format, plain, esc, setColors, clear,
+    get size() {
+      return map.size;
+    },
+  };
 })();

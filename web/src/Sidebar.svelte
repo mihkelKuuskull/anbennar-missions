@@ -12,7 +12,9 @@
   let query = $state('');
   let input: HTMLInputElement;
 
-  export function focus() { input.focus(); }
+  export function focus() {
+    input.focus();
+  }
 
   const entries = $derived(countries
     ? [...countries].map(([t, c]) => ({ t, n: countryName(t), c: seriesFor(c, defaultOrigin(c)).reduce((a, s) => a + s.missions.length, 0) }))

@@ -5,7 +5,7 @@ export const Images = (() => {
   type RGB = [number, number, number];
   const ctx2d = (c: HTMLCanvasElement) => c.getContext('2d')!;
 
-  function makeCanvas(w: number, h: number, rgba: Uint8ClampedArray): HTMLCanvasElement {
+  function makeCanvas(w: number, h: number, rgba: Uint8ClampedArray) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const ctx = ctx2d(c);
@@ -19,7 +19,7 @@ export const Images = (() => {
     return [((c >> 11) & 31) * 255 / 31 | 0, ((c >> 5) & 63) * 255 / 63 | 0, (c & 31) * 255 / 31 | 0];
   }
 
-  function decodeDXT(dv: DataView, off: number, w: number, h: number, kind: number): Uint8ClampedArray {
+  function decodeDXT(dv: DataView, off: number, w: number, h: number, kind: number) {
     const out = new Uint8ClampedArray(w * h * 4);
     const bw = Math.max(1, (w + 3) >> 2), bh = Math.max(1, (h + 3) >> 2);
     const blockSize = kind === 1 ? 8 : 16;
@@ -107,7 +107,7 @@ export const Images = (() => {
     return [s, bits];
   }
 
-  function decodeDDS(buf: ArrayBuffer): HTMLCanvasElement {
+  function decodeDDS(buf: ArrayBuffer) {
     const dv = new DataView(buf);
     if (dv.getUint32(0, true) !== 0x20534444) {
       throw new Error('Not a DDS file');
@@ -161,7 +161,7 @@ export const Images = (() => {
     return makeCanvas(w, h, out);
   }
 
-  function decodeTGA(buf: ArrayBuffer): HTMLCanvasElement {
+  function decodeTGA(buf: ArrayBuffer) {
     const dv = new DataView(buf);
     const idLen = dv.getUint8(0), cmType = dv.getUint8(1), type = dv.getUint8(2);
     const cmLen = dv.getUint16(5, true), cmDepth = dv.getUint8(7);
@@ -177,11 +177,16 @@ export const Images = (() => {
       const o = (y * w + x) * 4;
       out[o] = b[2]; out[o + 1] = b[1]; out[o + 2] = b[0]; out[o + 3] = bytes === 4 ? b[3] : 255;
     };
-    const readPx = () => { const b: number[] = []; for (let k = 0; k < bytes; k++) {
-      b.push(dv.getUint8(p++));
-    } if (bytes < 3) {
-      b[1] = b[2] = b[0];
-    } return b; };
+    const readPx = () => {
+      const b: number[] = [];
+      for (let k = 0; k < bytes; k++) {
+        b.push(dv.getUint8(p++));
+      }
+      if (bytes < 3) {
+        b[1] = b[2] = b[0];
+      }
+      return b;
+    };
     if (type === 2 || type === 3) {
       for (let i = 0; i < w * h; i++) {
         put(i, readPx());
@@ -209,7 +214,7 @@ export const Images = (() => {
     return makeCanvas(w, h, out);
   }
 
-  async function decodeNative(buf: ArrayBuffer, mime: string): Promise<HTMLCanvasElement> {
+  async function decodeNative(buf: ArrayBuffer, mime: string) {
     const blob = new Blob([buf], { type: mime });
     const bmp = await createImageBitmap(blob);
     const c = document.createElement('canvas');
@@ -219,7 +224,7 @@ export const Images = (() => {
   }
 
   /** Decode an image file's bytes; `path` gives the format by its extension */
-  async function decode(buf: ArrayBuffer, path: string): Promise<HTMLCanvasElement> {
+  async function decode(buf: ArrayBuffer, path: string) {
     const ext = path.toLowerCase().split('.').pop();
     if (ext === 'dds') {
       return decodeDDS(buf);
@@ -242,7 +247,7 @@ export const Images = (() => {
   }
 
   // Cut one frame out of a horizontal sprite strip
-  function frame(canvas: HTMLCanvasElement, index: number, frames: number): HTMLCanvasElement {
+  function frame(canvas: HTMLCanvasElement, index: number, frames: number) {
     if (!frames || frames <= 1) {
       return canvas;
     }

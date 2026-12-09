@@ -165,7 +165,11 @@
   let tipFor: string | null = null;
   // the mission cell an event happened in, and its mission's name
   const cellOf = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.mission');
-  function hideTip() { tipFor = null; onhidetip(); }
+  function hideTip() {
+    tipFor = null;
+    onhidetip();
+  }
+
   function onmouseover(e: MouseEvent) {
     const el = cellOf(e);
     const it = el && byName.get(el.dataset.m ?? '');
@@ -180,6 +184,7 @@
     tipFor = key;
     ontip(missionTooltip(it.m, part, n => shown.has(n)), e);
   }
+
   function onmouseout(e: MouseEvent) {
     const to = e.relatedTarget as Element | null;
     if (to && to.closest && to.closest('.mission')) {
@@ -187,6 +192,7 @@
     }
     hideTip();
   }
+
   function onclick(e: MouseEvent) {
     const el = cellOf(e);
     if (el) {
@@ -194,6 +200,7 @@
       onselect(el.dataset.m ?? '');
     }
   }
+
   function onbackgroundclick(e: MouseEvent) {
     if (!cellOf(e)) {
       onclear();

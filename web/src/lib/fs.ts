@@ -16,17 +16,22 @@ export class AppFS {
     this.root = root;
     this.name = root.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? root;
   }
-  static invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> { return window.__TAURI__.core.invoke<T>(cmd, args); }
+
+  static invoke<T = unknown>(cmd: string, args?: Record<string, unknown>) {
+    return window.__TAURI__.core.invoke<T>(cmd, args);
+  }
+
   /** Paths of the files under `dir` */
-  async list(dir: string, recursive = true): Promise<string[]> {
+  async list(dir: string, recursive = true) {
     const key = dir + '|' + recursive;
     if (!this.cache.has(key)) {
       this.cache.set(key, AppFS.invoke<string[]>('list_files', { root: this.root, dir: dir || '', recursive }).catch(() => []));
     }
     return this.cache.get(key)!;
   }
+
   /** The file's bytes, or null if it can't be read */
-  async readBytes(path: string): Promise<ArrayBuffer | null> {
+  async readBytes(path: string) {
     try {
       const r = await AppFS.invoke<ArrayBuffer | ArrayBufferView<ArrayBuffer> | number[]>('read_file', { root: this.root, path });
       if (r instanceof ArrayBuffer) {
@@ -38,5 +43,8 @@ export class AppFS {
       return new Uint8Array(r).buffer;
     } catch (e) { return null; }
   }
-  async exists(path: string): Promise<boolean> { return (await this.readBytes(path)) !== null; }
+
+  async exists(path: string) {
+    return (await this.readBytes(path)) !== null;
+  }
 }

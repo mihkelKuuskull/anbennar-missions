@@ -15,7 +15,11 @@ export interface DescribeOptions {
   /** 'country' or 'province': what the block is read in */
   scope?: string;
 }
-interface Ctx { mode: Mode; neg: boolean; depth: number; scope: string; opts: DescribeOptions }
+interface Ctx {
+  mode: Mode; neg: boolean; depth: number; scope: string; opts: DescribeOptions;
+  /** the province id when the scope is one named province, for [This.GetName] in its tooltips */
+  here?: string;
+}
 /** What describing one node gives: one <li>, several, or nothing */
 type Out = string | string[] | null | undefined;
 /** A node value, or something that may be a block */
@@ -138,10 +142,16 @@ export const Describe = (() => {
   function duration(block: Val): string | null {
     const d = PDX.get(block, 'duration'), y = PDX.get(block, 'years'), m = PDX.get(block, 'months'), dd = PDX.get(block, 'days');
     if (y != null) return `${fmtNum(y)} years`;
-    if (m != null) return `${fmtNum(m)} months`;
+    // whole years read as years, like the game ("This Casus Belli will last for 10 years")
+    if (m != null) return Number(m) % 12 === 0 && Number(m) > 0 ? `${Number(m) / 12} year${Number(m) === 12 ? '' : 's'}` : `${fmtNum(m)} months`;
     if (dd != null) return days(dd);
     if (d != null) return days(d);
     return null;
+  }
+  /** " for 0.0% of the cost, and 25.0% of the time" (both default to the full amount) */
+  function costAndTime(v: Val): string {
+    const pct = (x: unknown) => Y((parseFloat(String(x ?? 1)) * 100).toFixed(1) + '%');
+    return ` for ${pct(PDX.get(v, 'cost'))} of the cost, and ${pct(PDX.get(v, 'speed'))} of the time`;
   }
   /** ' for 10 years', ' until the end of the game' or '' */
   function forDuration(block: Val): string {
@@ -169,6 +179,18 @@ export const Describe = (() => {
   // ---------- modifiers ----------
   const BAD_WHEN_POSITIVE = /(cost|unrest|autonomy|war_exhaustion|aggressive_expansion|inflation|liberty_desire|corruption|attrition_for_enemies_never|_decay|interest|devastation|years_of_nationalism|harsh_treatment_cost|stability_cost|time_to_fabricate|reduced_liberty|core_creation|ae_impact|warscore_cost|^global_heretic_missionary|enemy_core_creation_never|hostile_attrition_never|monthly_militarized_society_never|local_hostile_attrition_never|rebel_support|tolerance_heretic_never|fort_maintenance|diplomatic_annexation_cost|culture_conversion_cost|religious_unity_never|build_time|recruitment_time|shipbuilding_time|province_warscore_cost|overextension|nationalism|missionary_maintenance_cost|church_power_cost|leader_cost|unjustified_demands)/;
   const GOOD_EXCEPT = /(hostile_attrition|attrition_for_enemies|local_hostile_attrition|enemy_core_creation|local_core_creation_never_bad)/;
+  // modifiers the engine labels with a key unrelated to their name
+  const ENGINE_MODIFIER_LOC: Record<string, string> = {
+    global_tax_income: 'YEARLY_TAX_INCOME',
+    global_colonial_growth: 'MODIFIER_COLONIAL_GROWTH',
+    range: 'MODIFIER_COLONIAL_RANGE',
+    province_trade_power_value: 'PROVINCE_TRADE_VALUE',
+    local_autonomy: 'LOCAL_AUTONOMY_MOD',
+    global_autonomy: 'GLOBAL_AUTONOMY_MOD',
+    merchants: 'NUMBER_OF_MERCHANTS',
+    diplomats: 'NUMBER_OF_DIPLOMATS',
+    missionaries: 'NUMBER_OF_MISSIONARIES',
+  };
   function modifierName(k: unknown): string {
     k = String(k);
     // the engine's own names for some modifiers differ from the key: heavy_ship_power -> HEAVYSHIP_POWER,
@@ -177,7 +199,8 @@ export const Describe = (() => {
     // a key can also name a sentence-long explanation (DIPLOMATIC_REPUTATION): prefer a candidate that reads like a label
     let found: string | undefined;
     const K = String(k).toUpperCase();
-    for (const c of ['MODIFIER_' + K, ...(/^NUM_/.test(K) ? ['MODIFIER_' + K.slice(4)] : []), K,'modifier_' + k, k, K.replace(/^(HEAVY|LIGHT)_SHIP_/, '$1SHIP_'), K.replace(/_MODIFIER$/, '')]) {
+    const engine = ENGINE_MODIFIER_LOC[String(k)];
+    for (const c of [...(engine ? [engine] : []), 'MODIFIER_' + K,...(/^NUM_/.test(K) ? ['MODIFIER_' + K.slice(4)] : []), K,'modifier_' + k, k, K.replace(/^(HEAVY|LIGHT)_SHIP_/, '$1SHIP_'), K.replace(/_MODIFIER$/, '')]) {
       const r = Loc.raw(c);
       if (r === undefined || r === '') continue;
       found ??= r;
@@ -189,6 +212,8 @@ export const Describe = (() => {
   function isPercentModifier(k: string, v: unknown): boolean {
     const n = parseFloat(String(v));
     if (/^(yearly_army_professionalism|yearly_karma_decay)$/.test(k)) return true;
+    // flat amounts the game shows without a percent sign ("Merchant Trade Power: +10.00", "Monthly Autonomy Change: -0.05")
+    if (/^(placed_merchant_power|(country|monarch)_(admin|diplomatic|military)_power|war_exhaustion|local_autonomy|global_autonomy|local_governing_cost_increase|(local_)?own_coast_naval_combat_bonus|local_defender_dice_roll_bonus|movement_speed_in_fleet_modifier|candidate_random_bonus|interest)$/.test(k)) return false;
     if (/(_modifier|_efficiency|_cost|_chance|_speed|discipline|morale|_size|_time|interest|power$|_damage|_combat_ability|_reduction|_impact|tolerance_of_heathens_never|_bonus|_increase|_weight|_multiplier)$/.test(k) && !/(^tolerance|^max_|^trade_goods_size$|^(monthly|yearly)_(?!.*_modifier$)|_slots|^global_unrest|^local_unrest|^prestige$|^legitimacy$|^diplomats$|^merchants$|^colonists$|^missionaries$)/.test(k)) return true;
     // monthly/yearly gains are flat amounts ("Monthly Vainglory: +0.30", "Yearly Corruption: +0.10"),
     // except army professionalism (shown as "+0.5%") and karma/paragonhood decay (a share of the current value)
@@ -559,7 +584,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
       const type = String(PDX.get(v, 'type') || '').toLowerCase();
       const { limit, body } = limitAndBody(v, ctx, 'province');
       const head = mode === 'trigger' ? `${type === 'all' ? 'Every' : 'Any'} province in the same ${k}` : `Every province in the same ${k}`;
-      const kids = block(body, sub(ctx, { neg: false, scope: 'province' }));
+      const kids = block(body, sub(ctx, { neg: false, scope: 'province', here: undefined }));
       return li(`<span class="scope">${ctx.neg ? 'NOT: ' : ''}${head}${limit ? ' where:' : ':'}</span>`, limit + (limit && kids.length ? '<div class="then">' + (mode === 'trigger' ? 'must:' : 'gets:') + '</div>' : '') + ul(kids));
     }
 
@@ -622,7 +647,13 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     }
     if (k === 'custom_tooltip') {
       if (Array.isArray(v)) return block(v, ctx);
-      return li(Loc.has(v) || Loc.raw(v) !== undefined ? Loc.format(Loc.raw(v), { icon: icon }) : code(v), '', 'custom');
+      let raw = Loc.raw(v);
+      // in a named province's scope, [This.GetName] is that province ("…the Center of Trade in Toarnaire")
+      const here = ctx.here !== undefined ? Loc.raw('PROV' + ctx.here) : undefined;
+      if (raw !== undefined && here) raw = raw.replace(/\[(?:This\.)?GetName\]/gi, '§Y' + here + '§!');
+      else if (raw !== undefined && ctx.scope === 'province') raw = raw.replace(/\[(?:This\.)?GetName\]/gi, 'this province');
+      // "[Root.GetName] gains…" reads "our country gains…": still a sentence, so capitalise it
+      return li(raw !== undefined ? capFirst(Loc.format(raw, { icon: icon })) : code(v), '', 'custom');
     }
     if (k === 'custom_trigger_tooltip') {
       const tt = PDX.get(v, 'tooltip');
@@ -690,7 +721,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
       else if (im[1] === 'all') head = ctx.neg ? `Not every ${label}` : `Every ${label}`;
       else if (im[1] === 'every') head = `Every ${label}`;
       else head = `A random ${label}`;
-      const kids = block(bodyNodes, sub(ctx, { neg: false, scope: scopeKind }));
+      const kids = block(bodyNodes, sub(ctx, { neg: false, scope: scopeKind, here: undefined }));
       return li(`<span class="scope">${head}${limit ? ' where:' : ':'}</span>`, limit + (limit && kids.length ? '<div class="then">' + (mode === 'trigger' ? 'must:' : 'gets:') + '</div>' : '') + ul(kids));
     }
 
@@ -709,7 +740,8 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
       else if (isNum(k)) { label = province(k); scopeKind = 'province'; }
       else if (isTag(k)) { label = country(k); scopeKind = 'country'; }
       else if (Data.areas.has(k) || Data.regions.has(k) || Data.superregions.has(k) || Data.provincegroups.has(k) || Data.continents.has(k) || Data.tradenodes.has(k) || Data.colonialRegions.has(k)) {
-        const kind = Data.areas.has(k) ? 'area' : Data.regions.has(k) ? 'region' : Data.superregions.has(k) ? 'super-region' : Data.tradenodes.has(k) ? 'trade node' : '';
+        // the game capitalises these: "Deranne Area", "Businor Region"
+        const kind = Data.areas.has(k) ? 'Area' : Data.regions.has(k) ? 'Region' : Data.superregions.has(k) ? 'Super-region' : Data.tradenodes.has(k) ? 'Trade Node' : '';
         const type = String(PDX.get(v, 'type') || '').toLowerCase();
         const nm = Y(locName(k)) + (kind ? ' ' + kind : '');
         const { limit, body } = limitAndBody(v, ctx, 'province');
@@ -725,11 +757,11 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
         let head;
         if (mode === 'trigger') head = ctx.neg ? (type === 'all' ? `Not every province in ${nm}` : `No province in ${nm}`) : (type === 'all' ? `Every province in ${nm}` : `Any province in ${nm}`);
         else head = `Every province in ${nm}`;
-        const kids = block(body, sub(ctx, { neg: false, scope: 'province' }));
+        const kids = block(body, sub(ctx, { neg: false, scope: 'province', here: undefined }));
         return li(`<span class="scope">${head}${limit ? ' where:' : ':'}</span>`, limit + (limit && kids.length ? '<div class="then">' + (mode === 'trigger' ? 'must:' : 'gets:') + '</div>' : '') + ul(kids));
       }
       if (label) {
-        return li(`<span class="scope">${label}${ctx.neg ? ' (must NOT):' : ':'}</span>`, ul(block(v, sub(ctx, { neg: false, scope: scopeKind }))));
+        return li(`<span class="scope">${label}${ctx.neg ? ' (must NOT):' : ':'}</span>`, ul(block(v, sub(ctx, { neg: false, scope: scopeKind, here: isNum(k) ? k : undefined }))));
       }
     }
 
@@ -918,7 +950,7 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     if (!Array.isArray(v)) return undefined;
     const val = PDX.get(v, 'value') || PDX.get(v, 'amount') || '1';
     const rest = v.filter(x => x.k !== 'value' && x.k !== 'amount');
-    return li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(val))} ${what} with:`, ul(block(rest, sub(ctx, { neg: false, scope: 'province' })), 'cond'));
+    return li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(val))} ${what} with:`, ul(block(rest, sub(ctx, { neg: false, scope: 'province', here: undefined })), 'cond'));
   }
 
   function modEffect(kind: string): Special {
@@ -971,7 +1003,8 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
     add_trust: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'value'))} trust with ${country(PDX.get(v, 'who'))}${PDX.get(v, 'mutual') === 'yes' ? ' (mutual)' : ''}`) : undefined,
     add_favors: (v) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} owes us ${signed(PDX.get(v, 'amount'))} favors`) : undefined,
     add_casus_belli: (v) => Array.isArray(v) ? li(`Gain a ${Y(locName(PDX.get(v, 'type')))} casus belli against ${country(PDX.get(v, 'target'))}${forDuration(v)}`) : undefined,
-    reverse_add_casus_belli: (v) => Array.isArray(v) ? li(`${country(PDX.get(v, 'target'))} gains a ${Y(locName(PDX.get(v, 'type')))} casus belli against us${forDuration(v)}`) : undefined,
+    // the target gains a CB against the scope's country: that's us at the top, "this country" when ROOT gets it inside another scope
+    reverse_add_casus_belli: (v) => Array.isArray(v) ? li(`${subj(PDX.get(v, 'target'), 'gains', 'gain')} a ${Y(locName(PDX.get(v, 'type')))} casus belli against ${isRoot(PDX.get(v, 'target')) ? 'this country' : 'us'}${forDuration(v)}`) : undefined,
     add_estate_loyalty: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'loyalty'))} ${Y(locName(PDX.get(v, 'estate')))} loyalty`) : undefined,
     add_estate_influence_modifier: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} gets ${signed(PDX.get(v, 'influence'))} influence (${Y(locName(PDX.get(v, 'desc')))})${forDuration(v)}`) : undefined,
     add_estate_loyalty_modifier: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} gets ${signed(PDX.get(v, 'loyalty'))} loyalty (${Y(locName(PDX.get(v, 'desc')))})${forDuration(v)}`) : undefined,
@@ -986,7 +1019,9 @@ add_scaled_imperial_influence_never: null, add_age_modifier_never: null, change_
         lines.length ? `<div class="then">${Y('Reform Modifiers:')}</div><ul class="mods">` + lines.map(l => `<li>${l}</li>`).join('') + '</ul>' : '');
     },
     add_government_power: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'value'))} ${Y(locName(PDX.get(v, 'power_type')))}`) : undefined,
-    add_building_construction: (v) => Array.isArray(v) ? li(`Start building a ${Y(locName(PDX.get(v, 'building')))}${PDX.get(v, 'cost') === '0' ? ' for free' : ''}${PDX.get(v, 'speed') ? ' (' + G('x' + PDX.get(v, 'speed') + ' speed') + ')' : ''}`) : undefined,
+    // the game's ADD_BUILDING_CONSTRUCTION_EFFECT / ADD_CULTURE_CONSTRUCTION_EFFECT: cost and speed are shares of the normal ones
+    add_building_construction: (v) => Array.isArray(v) ? li(`Start construction of ${Y(locName(PDX.get(v, 'building')))}${costAndTime(v)}`) : undefined,
+    add_culture_construction: (v) => Array.isArray(v) ? li(`Start culture conversion${costAndTime(v)}`) : undefined,
     add_great_project_construction: (v) => li('Start upgrading a monument'),
     set_variable: (v) => { const [w, x] = varPair(v); return li(`<span class="dim">Set variable ${code(w)} to ${esc(x)}</span>`); },
     change_variable: (v) => { const [w, x] = varPair(v); return li(`<span class="dim">Increase variable ${code(w)} by ${esc(x)}</span>`); },

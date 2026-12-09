@@ -1,6 +1,3 @@
-// Folder access: the Rust side of the app (src-tauri/src/main.rs) lists and reads files.
-// All paths are relative to the picked folder and use '/'.
-
 declare global {
   interface Window {
     __TAURI__: { core: { invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T> } };
@@ -21,7 +18,6 @@ export class AppFS {
     return window.__TAURI__.core.invoke<T>(cmd, args);
   }
 
-  /** Paths of the files under `dir` */
   async list(dir: string, recursive = true) {
     const key = dir + '|' + recursive;
     if (!this.cache.has(key)) {
@@ -30,7 +26,6 @@ export class AppFS {
     return this.cache.get(key)!;
   }
 
-  /** The file's bytes, or null if it can't be read */
   async readBytes(path: string) {
     try {
       const r = await AppFS.invoke<ArrayBuffer | ArrayBufferView<ArrayBuffer> | number[]>('read_file', { root: this.root, path });

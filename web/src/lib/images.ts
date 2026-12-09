@@ -223,7 +223,6 @@ export const Images = (() => {
     return c;
   }
 
-  /** Decode an image file's bytes; `path` gives the format by its extension */
   async function decode(buf: ArrayBuffer, path: string) {
     const ext = path.toLowerCase().split('.').pop();
     if (ext === 'dds') {

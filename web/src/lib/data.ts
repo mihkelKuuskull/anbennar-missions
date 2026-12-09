@@ -50,7 +50,8 @@ export interface GameEvent { title: string; desc: string | null; file: string }
 interface LayeredFile { path: string; fs: AppFS; src: Source }
 
 export const Data = {
-  mod: null as AppFS | null, vanilla: null as AppFS | null,
+  mod: null as AppFS | null,
+  vanilla: null as AppFS | null,
   modName: null as string | null,
   replacePaths: [] as string[],
   missionFiles: [] as MissionFile[],
@@ -59,15 +60,23 @@ export const Data = {
   scriptedEffects: new Map<string, ScriptedDef>(),
   modifiers: new Map<string, Block>(),           // event modifier name -> block
   events: new Map<string, GameEvent>(),          // event id
-  areas: new Set<string>(), regions: new Set<string>(), superregions: new Set<string>(), provincegroups: new Set<string>(),
-  continents: new Set<string>(), tradenodes: new Set<string>(), colonialRegions: new Set<string>(),
+  areas: new Set<string>(),
+  regions: new Set<string>(),
+  superregions: new Set<string>(),
+  provincegroups: new Set<string>(),
+  continents: new Set<string>(),
+  tradenodes: new Set<string>(),
+  colonialRegions: new Set<string>(),
   advisorTypes: new Map<string, Block>(),        // advisor type -> its definition
   reforms: new Map<string, Block>(),             // government reform -> its definition
   reformTiers: new Map<string, number>(),        // government reform -> tier (1-based), from the governments' reform_levels
   missionIndex: new Map<string, Mission>(),      // mission name
   imageCache: new Map<string, Promise<HTMLCanvasElement | null>>(),
   loadTime: 0,
-  sprite, texture, load, parseMissionFile,
+  sprite,
+  texture,
+  load,
+  parseMissionFile,
 };
 
 const yieldUI = () => new Promise(r => setTimeout(r, 0));
@@ -334,8 +343,17 @@ function parseMissionFile(text: string) {
       continue;
     }
     const s: Series = {
-      name: n.k, slot: 1, generic: false, ai: true, hasShield: false,
-      potential: null, potentialTags: [], tagOrigins: new Map(), missions: [], raw: text.slice(n.s, n.e), file: null,
+      name: n.k,
+      slot: 1,
+      generic: false,
+      ai: true,
+      hasShield: false,
+      potential: null,
+      potentialTags: [],
+      tagOrigins: new Map(),
+      missions: [],
+      raw: text.slice(n.s, n.e),
+      file: null,
     };
     let lastPos = 0;
     for (const c of n.v) {
@@ -359,11 +377,17 @@ function parseMissionFile(text: string) {
       }
       else if (Array.isArray(c.v)) {
         const m: Mission = {
-          name: c.k, icon: PDX.get(c.v, 'icon'), position: 0,
-          required: [], trigger: PDX.get(c.v, 'trigger'), effect: PDX.get(c.v, 'effect'),
-          highlight: PDX.get(c.v, 'provinces_to_highlight'), aiWeight: PDX.get(c.v, 'ai_weight'),
+          name: c.k,
+          icon: PDX.get(c.v, 'icon'),
+          position: 0,
+          required: [],
+          trigger: PDX.get(c.v, 'trigger'),
+          effect: PDX.get(c.v, 'effect'),
+          highlight: PDX.get(c.v, 'provinces_to_highlight'),
+          aiWeight: PDX.get(c.v, 'ai_weight'),
           completedBy: PDX.get(c.v, 'completed_by'),
-          raw: text.slice(c.s, c.e), series: s,
+          raw: text.slice(c.s, c.e),
+          series: s,
         };
         const pos = PDX.get(c.v, 'position');
         m.position = pos != null && /^\d+$/.test(String(pos)) ? parseInt(String(pos)) : lastPos + 1;

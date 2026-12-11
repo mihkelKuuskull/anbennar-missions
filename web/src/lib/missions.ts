@@ -44,6 +44,64 @@ export const countryName = (tag: string) => Loc.plain(Loc.raw(tag) || tag);
 export const missionTitle = (mission: Mission) => Loc.plain(Loc.raw(mission.name + '_title') || Describe.humanize(mission.name));
 export const missionTitleHTML = (mission: Mission) => Loc.format(Loc.raw(mission.name + '_title') || Describe.humanize(mission.name));
 
+// ---------- races (Anbennar) ----------
+// A race is a scripted trigger culture_is_<race> with a <race>_administration modifier (the
+// country's primary race, given at the start by its primary culture), so helpers like
+// culture_is_short_lived are left out.
+export interface Race { key: string; name: string }
+export interface CountryRaces { culture: string; group: string | undefined; races: Race[] }
+
+/** Whether a culture trigger holds for this culture: knows culture, culture_group, AND / OR / NOT and other culture_is_ triggers */
+function cultureMatches(block: MaybeBlock, culture: string, group: string | undefined, all = true, depth = 0): boolean {
+  if (!Array.isArray(block) || depth > 10) {
+    return false;
+  }
+  const test = (node: (typeof block)[number]): boolean | null => {
+    const value = node.value;
+    if (node.key === 'culture') {
+      return value === culture;
+    }
+    if (node.key === 'culture_group') {
+      return value === group;
+    }
+    if (node.key === 'OR') {
+      return cultureMatches(value, culture, group, false, depth + 1);
+    }
+    if (NEGATE.has(node.key)) {
+      return !cultureMatches(value, culture, group, false, depth + 1);
+    }
+    if (node.key === 'AND' || node.key === 'custom_trigger_tooltip') {
+      return cultureMatches(value, culture, group, true, depth + 1);
+    }
+    const def = Data.scriptedTriggers.get(node.key);
+    if (def && /^culture_is_/.test(node.key) && (value === 'yes' || value === 'no')) {
+      return cultureMatches(def.block, culture, group, true, depth + 1) === (value === 'yes');
+    }
+    // anything else (a tooltip key…) says nothing about the culture
+    return null;
+  };
+  const results = block.map(test).filter((result): result is boolean => result !== null);
+  return results.length > 0 && (all ? results.every(Boolean) : results.some(Boolean));
+}
+
+/** The races a country starts with, from its primary culture; null when the mod has no races or the country no culture */
+export function countryRaces(tag: string): CountryRaces | null {
+  const culture = Data.primaryCultures.get(tag);
+  if (!culture) {
+    return null;
+  }
+  const group = Data.cultureGroups.get(culture);
+  const races: Race[] = [];
+  for (const [name, def] of Data.scriptedTriggers) {
+    const key = name.match(/^culture_is_(\w+)$/)?.[1];
+    if (key && Data.modifiers.has(`${key}_administration`) && cultureMatches(def.block, culture, group)) {
+      const label = Loc.plain(Loc.raw(`${key}_administration`) || '').replace(/\s*administration$/i, '');
+      races.push({ key, name: label || key.split('_').map(word => word[0].toUpperCase() + word.slice(1)).join('-') });
+    }
+  }
+  return races.length ? { culture, group, races } : null;
+}
+
 // ---------- magic schools and artificery (Anbennar) ----------
 export const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation'];
 // The mastery names the game shows for school levels 0-3, with the text colour code it uses for each

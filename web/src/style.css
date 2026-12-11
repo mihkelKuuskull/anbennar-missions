@@ -58,6 +58,7 @@ code { font-family: Consolas, monospace; font-size: 12px; background: #0006; pad
 #treeHeader .chip { padding: 1px 7px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); background: #0005; cursor: default; white-space: nowrap; }
 #treeHeader .chip b { margin-left: 4px; color: var(--gold); }
 #treeHeader .chip.school { border-color: #5b4b8a; color: #cdbdf5; }
+#treeHeader .chip.race { border-color: #3f7a5a; color: #a8e0bf; }
 #treeHeader .chip.artifice { border-color: #8a6a3a; color: #f0c88a; }
 #treeHeader .origin { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
 #treeScroll { flex: 1; overflow: auto; position: relative;

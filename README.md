@@ -25,7 +25,7 @@ highlight what it needs (gold) and what it unlocks (green), and jump between lin
 - Modifier rewards list their actual bonuses ("Local Autonomy: -5%") from `common/event_modifiers`.
 - Events show their title, provinces and countries show their names, `custom_tooltip`s show their text.
 - Country view: every series whose `potential` names a tag, gathered across all files.
-- Country header (Anbennar): the magic schools the missions ask for (highest mastery needed, e.g. Legendary), and whether the tree unlocks or needs artificery. Hover a chip to see which missions.
+- Country header (Anbennar): the nation's race (from its starting primary culture), the magic schools the missions ask for (highest mastery needed, e.g. Legendary), and whether the tree unlocks or needs artificery. Hover a chip to see which missions.
 - Search across files, countries and mission titles (press `/`).
 - Options: show hidden effects, show the original script, mark scripted lines. Export the tree as PNG.
 - Respects the mod's `replace_path` (e.g. Anbennar replaces vanilla missions and events).

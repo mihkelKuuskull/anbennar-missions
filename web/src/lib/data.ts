@@ -70,6 +70,8 @@ export const Data = {
   advisorTypes: new Map<string, Block>(),        // advisor type -> its definition
   reforms: new Map<string, Block>(),             // government reform -> its definition
   reformTiers: new Map<string, number>(),        // government reform -> tier (1-based), from the governments' reform_levels
+  cultureGroups: new Map<string, string>(),      // culture -> its culture group
+  primaryCultures: new Map<string, string>(),    // tag -> primary culture at the game's start, from history/countries
   missionIndex: new Map<string, Mission>(),      // mission name
   imageCache: new Map<string, Promise<HTMLCanvasElement | null>>(),
   loadTime: 0,
@@ -304,6 +306,61 @@ async function loadMapKeys() {
         Data.colonialRegions.add(node.key);
       }
     }
+  }
+}
+
+// Keys inside a culture group that are not cultures
+const GROUP_KEYS = new Set(['graphical_culture', 'second_graphical_culture', 'male_names', 'female_names', 'dynasty_names']);
+// The game's start date: history entries dated up to it already apply
+const START_DATE = [1444, 11, 11];
+const DATE_RE = /^(\d+)\.(\d+)\.(\d+)$/;
+const isBeforeStart = (key: string) => {
+  const match = key.match(DATE_RE);
+  if (!match) {
+    return false;
+  }
+  const date = [+match[1], +match[2], +match[3]];
+  const diff = date.findIndex((part, i) => part !== START_DATE[i]);
+  return diff < 0 || date[diff] < START_DATE[diff];
+};
+
+async function loadCultures(progress: Progress) {
+  Data.cultureGroups.clear();
+  for (const file of await layered('common/cultures', '.txt')) {
+    for (const group of PDX.parse(await readText(file.fs, file.path))) {
+      if (!Array.isArray(group.value)) {
+        continue;
+      }
+      for (const culture of group.value) {
+        if (Array.isArray(culture.value) && !GROUP_KEYS.has(culture.key)) {
+          Data.cultureGroups.set(culture.key, group.key);
+        }
+      }
+    }
+  }
+  Data.primaryCultures.clear();
+  const files = await layered('history/countries', '.txt');
+  const BATCH_SIZE = 32;
+  for (let i = 0; i < files.length; i += BATCH_SIZE) {
+    const batch = files.slice(i, i + BATCH_SIZE);
+    const texts = await Promise.all(batch.map(file => readText(file.fs, file.path)));
+    texts.forEach((text, index) => {
+      const tag = batch[index].path.split('/').pop()!.slice(0, 3).toUpperCase();
+      let ast;
+      try { ast = PDX.parse(text); } catch (error) { console.warn('parse', batch[index].path, error); return; }
+      // the start value, then any dated change up to the start date, in file order
+      let culture = PDX.get(ast, 'primary_culture');
+      for (const node of ast) {
+        if (Array.isArray(node.value) && isBeforeStart(node.key)) {
+          culture = PDX.get(node.value, 'primary_culture') ?? culture;
+        }
+      }
+      if (typeof culture === 'string') {
+        Data.primaryCultures.set(tag, culture);
+      }
+    });
+    progress(`Country history ${Math.min(i + BATCH_SIZE, files.length)}/${files.length}`);
+    await yieldUI();
   }
 }
 
@@ -570,6 +627,8 @@ async function load(modFS: AppFS | null, vanillaFS: AppFS | null, progress: Prog
   await loadModifiers();
   progress('Map data');
   await loadMapKeys();
+  progress('Cultures');
+  await loadCultures(progress);
   await loadLocalisation(progress);
   await loadEvents(progress);
   Data.loadTime = Math.round(performance.now() - t0);

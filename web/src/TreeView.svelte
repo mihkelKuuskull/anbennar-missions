@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Data, type Mission, type Series } from './lib/data';
   import { iconSpriteName, type Chrome } from './lib/img/sprites';
-  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS } from './lib/missions';
+  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces } from './lib/missions';
   import { Loc } from './lib/localisation';
   import Sprite from './Sprite.svelte';
 
@@ -161,6 +161,10 @@
   const flag = $derived.by(() => { void series; return Data.texture(`gfx/flags/${tag}.tga`).then(canvas => canvas ? canvas.toDataURL() : null); });
   const scale = $derived((+zoom || 100) / 100);
 
+  // the country's race(s) at the start, from its primary culture (Anbennar); `series` is read so a reload recomputes it
+  const races = $derived.by(() => { void series; return tag ? countryRaces(tag) : null; });
+  const locName = (key: string) => Loc.plain(Loc.raw(key) || key);
+
   // magic schools and artificery the shown missions ask for, as header chips
   const magic = $derived(magicNeeds(series));
   const titles = (names: string[]) => names.map(name => { const mission = Data.missionIndex.get(name); return '• ' + (mission ? missionTitle(mission) : name); }).join('\n');
@@ -246,6 +250,11 @@
       <span id="flag">{#await flag then url}{#if url}<img src={url} alt="" style="height: 28px">{/if}{/await}</span>
       <h2>{countryName(tag)}</h2>
       <span class="dim">{tag}</span>
+      {#if races}
+        <span class="needs" title="Primary culture at the start: {locName(races.culture)}{races.group ? ` (${locName(races.group)})` : ''}">
+          {#each races.races as race (race.key)}<span class="chip race">{race.name}</span>{/each}
+        </span>
+      {/if}
       {#if magic.schools.size}
         <span class="needs">
           <span class="dim">Magic</span>

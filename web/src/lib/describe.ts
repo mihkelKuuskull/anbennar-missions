@@ -1,6 +1,6 @@
 // Turns EU4 trigger/effect script into readable English (as HTML lists).
 import { PDX, type Block, type PNode, type Value } from './parser';
-import { Loc } from './loc';
+import { Loc } from './localisation';
 import { Data, type ScriptedDef } from './data';
 
 /** Reading a block as conditions (trigger) or as things that happen (effect) */
@@ -24,99 +24,99 @@ interface Ctx {
 type Out = string | string[] | null | undefined;
 /** A node value, or something that may be a block */
 type Val = Value | null | undefined;
-type Special = (v: Value, ctx: Ctx, n: PNode) => Out;
+type Special = (value: Value, ctx: Ctx, node: PNode) => Out;
 
 /** The table without its empty entries (entries left in to note that a key is deliberately not listed) */
 /** A value's children: none unless it's a block */
-const asBlock = (v: Value | null | undefined) => Array.isArray(v) ? v : [];
+const asBlock = (value: Value | null | undefined) => Array.isArray(value) ? value : [];
 
 function dropEmpty<T>(table: Record<string, T | null | undefined | ''>) {
-  for (const k of Object.keys(table)) {
-    if (!table[k]) {
-      delete table[k];
+  for (const key of Object.keys(table)) {
+    if (!table[key]) {
+      delete table[key];
     }
   }
   return table as Record<string, T>;
 }
 
 export const Describe = (() => {
-  const esc = (s: unknown) => Loc.esc(s);
-  const icon = (name: string) => `<span class="ticon" data-icon="${esc(name)}"></span>`;
-  const Y = (s: unknown) => `<span class="y">${s}</span>`;
-  const G = (s: unknown) => `<span class="g">${s}</span>`;
-  const R = (s: unknown) => `<span class="r">${s}</span>`;
-  const code = (s: unknown) => `<code>${esc(s)}</code>`;
+  const escape = (text: unknown) => Loc.escape(text);
+  const icon = (name: string) => `<span class="ticon" data-icon="${escape(name)}"></span>`;
+  const yellow = (text: unknown) => `<span class="y">${text}</span>`;
+  const green = (text: unknown) => `<span class="g">${text}</span>`;
+  const red = (text: unknown) => `<span class="r">${text}</span>`;
+  const code = (text: unknown) => `<code>${escape(text)}</code>`;
 
   // ---------- naming helpers ----------
-  function humanize(k: unknown) {
-    const s = String(k).replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-    return s.charAt(0).toUpperCase() + s.slice(1);
+  function humanize(key: unknown) {
+    const text = String(key).replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
-  function locName(k: unknown): string {
-    if (k == null) {
+  function locName(key: unknown): string {
+    if (key == null) {
       return '';
     }
-    const s = String(k);
-    for (const c of [s, s.toUpperCase(), s + '_name', s + '_title', 'building_' + s]) {
-      const r = Loc.raw(c);
-      if (r !== undefined && r !== '') {
-        return Loc.format(r, { icon: icon });
+    const text = String(key);
+    for (const candidate of [text, text.toUpperCase(), text + '_name', text + '_title', 'building_' + text]) {
+      const localised = Loc.raw(candidate);
+      if (localised !== undefined && localised !== '') {
+        return Loc.format(localised, { icon: icon });
       }
     }
     // Anbennar's ancestor_X personalities often have no name of their own: use X's
-    if (/^ancestor_/.test(s) && Loc.raw(s.slice(9)) !== undefined) {
-      return locName(s.slice(9)) + ' (ancestor)';
+    if (/^ancestor_/.test(text) && Loc.raw(text.slice(9)) !== undefined) {
+      return locName(text.slice(9)) + ' (ancestor)';
     }
-    return esc(humanize(s));
+    return escape(humanize(text));
   }
-  const isTag = (v: unknown) => /^[A-Z][A-Z0-9]{2}$/.test(String(v)) && !/^(AND|NOT|NOR|OR|YES|NO)$/.test(String(v));
-  const isNum = (v: unknown) => /^-?\d+(\.\d+)?$/.test(String(v));
+  const isTag = (value: unknown) => /^[A-Z][A-Z0-9]{2}$/.test(String(value)) && !/^(AND|NOT|NOR|OR|YES|NO)$/.test(String(value));
+  const isNum = (value: unknown) => /^-?\d+(\.\d+)?$/.test(String(value));
   const SCOPE_WORDS: Record<string, string> = { ROOT: 'us', THIS: 'this', FROM: 'From', PREV: 'the previous scope', FROMFROM: 'FromFrom', PREVPREV: 'the scope before previous' };
-  function country(v: unknown): string {
-    if (v == null) {
+  function country(value: unknown): string {
+    if (value == null) {
       return '';
     }
-    const s = String(v);
-    if (SCOPE_WORDS[s] || SCOPE_WORDS[s.toUpperCase()]) {
-      return Y(SCOPE_WORDS[s] || SCOPE_WORDS[s.toUpperCase()]);
+    const text = String(value);
+    if (SCOPE_WORDS[text] || SCOPE_WORDS[text.toUpperCase()]) {
+      return yellow(SCOPE_WORDS[text] || SCOPE_WORDS[text.toUpperCase()]);
     }
-    if (s.startsWith('event_target:')) {
-      return Y(esc(humanize(s.slice(13)))) + ' <span class="dim">(saved target)</span>';
+    if (text.startsWith('event_target:')) {
+      return yellow(escape(humanize(text.slice(13)))) + ' <span class="dim">(saved target)</span>';
     }
-    if (isNum(s)) {
-      return province(s);
+    if (isNum(text)) {
+      return province(text);
     }
-    if (isTag(s)) {
-      const r = Loc.raw(s);
-      return Y(r !== undefined ? Loc.format(r) : esc(s));
+    if (isTag(text)) {
+      const localised = Loc.raw(text);
+      return yellow(localised !== undefined ? Loc.format(localised) : escape(text));
     }
-    return Y(locName(s));
+    return yellow(locName(text));
   }
 
-  function province(v: unknown): string {
-    const s = String(v);
-    if (isNum(s)) {
-      const r = Loc.raw('PROV' + s);
-      return Y(r !== undefined ? Loc.format(r) : 'province ' + s) + `<span class="dim"> (#${s})</span>`;
+  function province(value: unknown): string {
+    const text = String(value);
+    if (isNum(text)) {
+      const localised = Loc.raw('PROV' + text);
+      return yellow(localised !== undefined ? Loc.format(localised) : 'province ' + text) + `<span class="dim"> (#${text})</span>`;
     }
-    return country(s);
+    return country(text);
   }
-  const an = (w: unknown) => /^[aeiou]/i.test(String(w).replace(/<[^>]+>/g, '')) ? 'an' : 'a';
+  const an = (word: unknown) => /^[aeiou]/i.test(String(word).replace(/<[^>]+>/g, '')) ? 'an' : 'a';
   // ruler/heir/consort personality: the key may or may not carry _personality; see locName for ancestor_X
-  const personalityName = (v: unknown) => locName(String(v).replace(/_personality$/, '') + '_personality');
+  const personalityName = (value: unknown) => locName(String(value).replace(/_personality$/, '') + '_personality');
   // sentence subject with verb agreement: ROOT -> "We have", else "Castanor has"
-  const subj = (v: unknown, one: string, we: string) => isRoot(v) ? `We ${we}` : `${capFirst(country(v))} ${one}`;
-  const isRoot = (v: unknown) => String(v).toUpperCase() === 'ROOT';
+  const subj = (value: unknown, one: string, we: string) => isRoot(value) ? `We ${we}` : `${capFirst(country(value))} ${one}`;
+  const isRoot = (value: unknown) => String(value).toUpperCase() === 'ROOT';
   // upper-case the first visible letter of an HTML fragment ("[Root.Monarch.GetName] is…" -> "Our ruler is…")
-  const capFirst = (h: unknown) => String(h).replace(/^((?:<[^>]*>|\s)*)([a-z])/, (m, a: string, b: string) => a + b.toUpperCase());
+  const capFirst = (html: unknown) => String(html).replace(/^((?:<[^>]*>|\s)*)([a-z])/, (match, prefix: string, letter: string) => prefix + letter.toUpperCase());
   // Special unit counts (num_of_rajput…): the game's HAVE_AT_LEAST_<UNIT>_THAN text names the unit ("War Artificer Regiments").
-  function unitName(k: string) {
-    const u = k.replace(/^num_of_/, '').toUpperCase();
-    for (const key of [u, u.replace(/S$/, ''), u + 'S']) {
-      const m = Loc.plain(Loc.raw(`HAVE_AT_LEAST_${key}_THAN`) || '').match(/^Have at least \S+ (.+?)\.?\s*$/);
-      if (m) {
-        return m[1];
+  function unitName(name: string) {
+    const upper = name.replace(/^num_of_/, '').toUpperCase();
+    for (const key of [upper, upper.replace(/S$/, ''), upper + 'S']) {
+      const match = Loc.plain(Loc.raw(`HAVE_AT_LEAST_${key}_THAN`) || '').match(/^Have at least \S+ (.+?)\.?\s*$/);
+      if (match) {
+        return match[1];
       }
     }
     return null;
@@ -125,119 +125,119 @@ export const Describe = (() => {
   // Mods rename the Papacy (Anbennar: "Rectorate"); take the name from ARE_PAPAL_CONTROLLER ("Are the Papal controller").
   // Same for Papal influence: PAPAL_INFLUENCE ("Rectorate Influence").
   // Same for cardinals: PAPACY_ACTIVE_CARDINALS ("Active Veridicals").
-  function papal(s: string) {
-    if (/Papal controller/.test(s)) {
-      const m = Loc.plain(Loc.raw('ARE_PAPAL_CONTROLLER') || '').match(/^Are (?:the )?(.+?) controller$/i);
-      if (m) {
-        s = s.replace(/Papal controller/g, `${m[1]} controller`);
+  function papal(text: string) {
+    if (/Papal controller/.test(text)) {
+      const match = Loc.plain(Loc.raw('ARE_PAPAL_CONTROLLER') || '').match(/^Are (?:the )?(.+?) controller$/i);
+      if (match) {
+        text = text.replace(/Papal controller/g, `${match[1]} controller`);
       }
     }
-    if (/Papal influence/.test(s)) {
-      const m = Loc.plain(Loc.raw('PAPAL_INFLUENCE') || '').match(/^(.+?) influence$/i);
-      if (m) {
-        s = s.replace(/Papal influence/g, `${m[1]} influence`);
+    if (/Papal influence/.test(text)) {
+      const match = Loc.plain(Loc.raw('PAPAL_INFLUENCE') || '').match(/^(.+?) influence$/i);
+      if (match) {
+        text = text.replace(/Papal influence/g, `${match[1]} influence`);
       }
     }
-    if (/\bcardinals?\b/.test(s)) {
+    if (/\bcardinals?\b/.test(text)) {
       // PAPACY_ACTIVE_CARDINALS: "Active Cardinals" (Anbennar: "Active Veridicals")
-      const m = Loc.plain(Loc.raw('PAPACY_ACTIVE_CARDINALS') || '').match(/^Active (.+?)s$/i);
-      if (m) {
-        s = s.replace(/\bcardinal(s?)\b/g, (x, pl: string) => m[1].toLowerCase() + pl);
+      const match = Loc.plain(Loc.raw('PAPACY_ACTIVE_CARDINALS') || '').match(/^Active (.+?)s$/i);
+      if (match) {
+        text = text.replace(/\bcardinal(s?)\b/g, (_word, pl: string) => match[1].toLowerCase() + pl);
       }
     }
-    return s;
+    return text;
   }
   // "Religion is the same as ours" / "… as that of Castanor"
-  const sameAs = (v: unknown) => isRoot(v) ? Y('ours') : 'that of ' + country(v);
-  const its = (v: unknown) => isRoot(v) ? 'our' : 'its';
-  function fmtNum(v: unknown) {
-    const n = parseFloat(String(v));
-    if (isNaN(n)) {
-      return esc(v);
+  const sameAs = (value: unknown) => isRoot(value) ? yellow('ours') : 'that of ' + country(value);
+  const its = (value: unknown) => isRoot(value) ? 'our' : 'its';
+  function fmtNum(value: unknown) {
+    const num = parseFloat(String(value));
+    if (isNaN(num)) {
+      return escape(value);
     }
-    return String(Math.round(n * 1000) / 1000);
+    return String(Math.round(num * 1000) / 1000);
   }
 
-  function signed(v: unknown, invert = false, suffix = '') {
-    const n = parseFloat(String(v));
-    if (isNaN(n)) {
-      return Y(esc(v));
+  function signed(value: unknown, invert = false, suffix = '') {
+    const num = parseFloat(String(value));
+    if (isNaN(num)) {
+      return yellow(escape(value));
     }
-    const t = (n > 0 ? '+' : '') + fmtNum(v) + suffix;
-    return (n >= 0) !== invert ? G(t) : R(t);
+    const text = (num > 0 ? '+' : '') + fmtNum(value) + suffix;
+    return (num >= 0) !== invert ? green(text) : red(text);
   }
 
-  function days(d: unknown) {
-    const n = parseInt(String(d));
-    if (isNaN(n)) {
-      return esc(d);
+  function days(amount: unknown) {
+    const num = parseInt(String(amount));
+    if (isNaN(num)) {
+      return escape(amount);
     }
-    if (n < 0) {
+    if (num < 0) {
       return 'until the end of the game';
     }
-    if (n % 365 === 0) {
-      return `${n / 365} year${n === 365 ? '' : 's'}`;
+    if (num % 365 === 0) {
+      return `${num / 365} year${num === 365 ? '' : 's'}`;
     }
-    if (n >= 365) {
-      return `${(n / 365).toFixed(1)} years`;
+    if (num >= 365) {
+      return `${(num / 365).toFixed(1)} years`;
     }
-    if (n % 30 === 0) {
-      return `${n / 30} month${n === 30 ? '' : 's'}`;
+    if (num % 30 === 0) {
+      return `${num / 30} month${num === 30 ? '' : 's'}`;
     }
-    return `${n} days`;
+    return `${num} days`;
   }
 
   function duration(block: Val) {
-    const d = PDX.get(block, 'duration'), y = PDX.get(block, 'years'), m = PDX.get(block, 'months'), dd = PDX.get(block, 'days');
-    if (y != null) {
-      return `${fmtNum(y)} years`;
+    const durationValue = PDX.get(block, 'duration'), years = PDX.get(block, 'years'), months = PDX.get(block, 'months'), dd = PDX.get(block, 'days');
+    if (years != null) {
+      return `${fmtNum(years)} years`;
     }
     // whole years read as years, like the game ("This Casus Belli will last for 10 years")
-    if (m != null) {
-      return Number(m) % 12 === 0 && Number(m) > 0 ? `${Number(m) / 12} year${Number(m) === 12 ? '' : 's'}` : `${fmtNum(m)} months`;
+    if (months != null) {
+      return Number(months) % 12 === 0 && Number(months) > 0 ? `${Number(months) / 12} year${Number(months) === 12 ? '' : 's'}` : `${fmtNum(months)} months`;
     }
     if (dd != null) {
       return days(dd);
     }
-    if (d != null) {
-      return days(d);
+    if (durationValue != null) {
+      return days(durationValue);
     }
     return null;
   }
 
   /** " for 0.0% of the cost, and 25.0% of the time" (both default to the full amount) */
-  function costAndTime(v: Val) {
-    const pct = (x: unknown) => Y((parseFloat(String(x ?? 1)) * 100).toFixed(1) + '%');
-    return ` for ${pct(PDX.get(v, 'cost'))} of the cost, and ${pct(PDX.get(v, 'speed'))} of the time`;
+  function costAndTime(value: Val) {
+    const pct = (fraction: unknown) => yellow((parseFloat(String(fraction ?? 1)) * 100).toFixed(1) + '%');
+    return ` for ${pct(PDX.get(value, 'cost'))} of the cost, and ${pct(PDX.get(value, 'speed'))} of the time`;
   }
 
   /** ' for 10 years', ' until the end of the game' or '' */
   function forDuration(block: Val) {
-    const d = duration(block);
-    return !d ? '' : d === days(-1) ? ' ' + d : ` for ${Y(d)}`;
+    const durationText = duration(block);
+    return !durationText ? '' : durationText === days(-1) ? ' ' + durationText : ` for ${yellow(durationText)}`;
   }
 
   // comparison words for numeric triggers (EU4 '=' means '>=')
   function cmp(op: string | null, neg?: boolean) {
-    let w = ({ '=': 'at least', '>=': 'at least', '>': 'more than', '<': 'less than', '<=': 'at most', '!=': 'not', '?=': 'at least' } as Record<string, string>)[op ?? ''] || 'at least';
+    let word = ({ '=': 'at least', '>=': 'at least', '>': 'more than', '<': 'less than', '<=': 'at most', '!=': 'not', '?=': 'at least' } as Record<string, string>)[op ?? ''] || 'at least';
     if (neg) {
-      w = ({ 'at least': 'less than', 'more than': 'at most', 'less than': 'at least', 'at most': 'more than', 'not': 'exactly' } as Record<string, string>)[w];
+      word = ({ 'at least': 'less than', 'more than': 'at most', 'less than': 'at least', 'at most': 'more than', 'not': 'exactly' } as Record<string, string>)[word];
     }
-    return w;
+    return word;
   }
 
-  function negate(s: string) {
+  function negate(text: string) {
     const rules: [RegExp, string][] = [
       [/^Is /, 'Is NOT '], [/^Are /, 'Are NOT '], [/^Was /, 'Was NOT '], [/^Has /, 'Does NOT have '], [/^Have /, 'Do NOT have '],
       [/^Owns /, 'Does NOT own '], [/^Controls /, 'Does NOT control '], [/^Can /, 'Can NOT '], [/^Knows /, 'Does NOT know '],
       [/^Uses /, 'Does NOT use '], [/^Employs /, 'Does NOT employ '], [/^Borders /, 'Does NOT border '],
     ];
     for (const [re, rep] of rules) {
-      if (re.test(s)) {
-        return s.replace(re, rep);
+      if (re.test(text)) {
+        return text.replace(re, rep);
       }
     }
-    return 'NOT: ' + s;
+    return 'NOT: ' + text;
   }
 
   // ---------- modifiers ----------
@@ -255,50 +255,50 @@ export const Describe = (() => {
     diplomats: 'NUMBER_OF_DIPLOMATS',
     missionaries: 'NUMBER_OF_MISSIONARIES',
   };
-  function modifierName(k: unknown) {
-    k = String(k);
+  function modifierName(key: unknown) {
+    key = String(key);
     // the engine's own names for some modifiers differ from the key: heavy_ship_power -> HEAVYSHIP_POWER,
     // local_manpower_modifier -> LOCAL_MANPOWER, num_accepted_cultures -> MODIFIER_ACCEPTED_CULTURES (before the
     // trigger's own "num_accepted_cultures" text)
     // a key can also name a sentence-long explanation (DIPLOMATIC_REPUTATION): prefer a candidate that reads like a label
     let found: string | undefined;
-    const K = String(k).toUpperCase();
-    const engine = ENGINE_MODIFIER_LOC[String(k)];
-    for (const c of [...(engine ? [engine] : []), 'MODIFIER_' + K,...(/^NUM_/.test(K) ? ['MODIFIER_' + K.slice(4)] : []), K,'modifier_' + k, k, K.replace(/^(HEAVY|LIGHT)_SHIP_/, '$1SHIP_'), K.replace(/_MODIFIER$/, '')]) {
-      const r = Loc.raw(c);
-      if (r === undefined || r === '') {
+    const upperKey = String(key).toUpperCase();
+    const engine = ENGINE_MODIFIER_LOC[String(key)];
+    for (const candidate of [...(engine ? [engine] : []), 'MODIFIER_' + upperKey,...(/^NUM_/.test(upperKey) ? ['MODIFIER_' + upperKey.slice(4)] : []), upperKey,'modifier_' + key, key, upperKey.replace(/^(HEAVY|LIGHT)_SHIP_/, '$1SHIP_'), upperKey.replace(/_MODIFIER$/, '')]) {
+      const localised = Loc.raw(candidate);
+      if (localised === undefined || localised === '') {
         continue;
       }
-      found ??= r;
-      if (!/\.\s*$/.test(r)) {
-        found = r;
+      found ??= localised;
+      if (!/\.\s*$/.test(localised)) {
+        found = localised;
         break;
       }
     }
     if (found !== undefined) {
       return Loc.format(found.replace(/\$[A-Z_]+\$/g, '').trim() || found, { icon: icon });
     }
-    return esc(humanize(k));
+    return escape(humanize(key));
   }
 
-  function isPercentModifier(k: string, v: unknown) {
-    const n = parseFloat(String(v));
-    if (/^(yearly_army_professionalism|yearly_karma_decay)$/.test(k)) {
+  function isPercentModifier(key: string, value: unknown) {
+    const num = parseFloat(String(value));
+    if (/^(yearly_army_professionalism|yearly_karma_decay)$/.test(key)) {
       return true;
     }
     // flat amounts the game shows without a percent sign ("Merchant Trade Power: +10.00", "Monthly Autonomy Change: -0.05")
-    if (/^(placed_merchant_power|(country|monarch)_(admin|diplomatic|military)_power|war_exhaustion|local_autonomy|global_autonomy|local_governing_cost_increase|(local_)?own_coast_naval_combat_bonus|local_defender_dice_roll_bonus|movement_speed_in_fleet_modifier|candidate_random_bonus|interest)$/.test(k)) {
+    if (/^(placed_merchant_power|(country|monarch)_(admin|diplomatic|military)_power|war_exhaustion|local_autonomy|global_autonomy|local_governing_cost_increase|(local_)?own_coast_naval_combat_bonus|local_defender_dice_roll_bonus|movement_speed_in_fleet_modifier|candidate_random_bonus|interest)$/.test(key)) {
       return false;
     }
-    if (/(_modifier|_efficiency|_cost|_chance|_speed|discipline|morale|_size|_time|interest|power$|_damage|_combat_ability|_reduction|_impact|tolerance_of_heathens_never|_bonus|_increase|_weight|_multiplier)$/.test(k) && !/(^tolerance|^max_|^trade_goods_size$|^(monthly|yearly)_(?!.*_modifier$)|_slots|^global_unrest|^local_unrest|^prestige$|^legitimacy$|^diplomats$|^merchants$|^colonists$|^missionaries$)/.test(k)) {
+    if (/(_modifier|_efficiency|_cost|_chance|_speed|discipline|morale|_size|_time|interest|power$|_damage|_combat_ability|_reduction|_impact|tolerance_of_heathens_never|_bonus|_increase|_weight|_multiplier)$/.test(key) && !/(^tolerance|^max_|^trade_goods_size$|^(monthly|yearly)_(?!.*_modifier$)|_slots|^global_unrest|^local_unrest|^prestige$|^legitimacy$|^diplomats$|^merchants$|^colonists$|^missionaries$)/.test(key)) {
       return true;
     }
     // monthly/yearly gains are flat amounts ("Monthly Vainglory: +0.30", "Yearly Corruption: +0.10"),
     // except army professionalism (shown as "+0.5%") and karma/paragonhood decay (a share of the current value)
-    if (/^(monthly|yearly)_/.test(k)) {
+    if (/^(monthly|yearly)_/.test(key)) {
       return false;
     }
-    return Math.abs(n) < 1 && !Number.isInteger(n);
+    return Math.abs(num) < 1 && !Number.isInteger(num);
   }
 
   function modifierLines(block: Val) {
@@ -306,31 +306,31 @@ export const Describe = (() => {
       return [];
     }
     const out: string[] = [], last: string[] = [];
-    for (const n of block) {
-      if (!n.op || Array.isArray(n.v)) {
+    for (const node of block) {
+      if (!node.op || Array.isArray(node.value)) {
         continue;
       }
-      if (/^(picture|religion|secondary_religion|is_bad|desc|icon|monarch_power|allow_only_[a-z_]+)$/.test(n.k)) {
+      if (/^(picture|religion|secondary_religion|is_bad|desc|icon|monarch_power|allow_only_[a-z_]+)$/.test(node.key)) {
         continue;
       }
       // is_<unit>_modifier = yes limits the modifier to one unit type: the game says so in a line at the end
-      const only = /^is_([a-z_]+)_modifier$/.exec(n.k);
-      const onlyLoc = only && n.v === 'yes' ? Loc.raw(`ONLY_${only[1].toUpperCase()}_MODIFIER`) : undefined;
+      const only = /^is_([a-z_]+)_modifier$/.exec(node.key);
+      const onlyLoc = only && node.value === 'yes' ? Loc.raw(`ONLY_${only[1].toUpperCase()}_MODIFIER`) : undefined;
       if (onlyLoc) {
         last.push(Loc.format(onlyLoc, { icon: icon }));
         continue;
       }
-      if (n.v === 'yes' || n.v === 'no') {
-        out.push(`${modifierName(n.k)}: ${Y(n.v === 'yes' ? 'Yes' : 'No')}`);
+      if (node.value === 'yes' || node.value === 'no') {
+        out.push(`${modifierName(node.key)}: ${yellow(node.value === 'yes' ? 'Yes' : 'No')}`);
         continue;
       }
-      if (!isNum(n.v)) {
+      if (!isNum(node.value)) {
         continue;
       }
-      const pct = isPercentModifier(n.k, n.v);
-      const val = pct ? parseFloat(n.v) * 100 : parseFloat(n.v);
-      const bad = BAD_WHEN_POSITIVE.test(n.k) && !GOOD_EXCEPT.test(n.k);
-      out.push(`${modifierName(n.k)}: ${signed(String(Math.round(val * 100) / 100), bad, pct ? '%' : '')}`);
+      const pct = isPercentModifier(node.key, node.value);
+      const val = pct ? parseFloat(node.value) * 100 : parseFloat(node.value);
+      const bad = BAD_WHEN_POSITIVE.test(node.key) && !GOOD_EXCEPT.test(node.key);
+      out.push(`${modifierName(node.key)}: ${signed(String(Math.round(val * 100) / 100), bad, pct ? '%' : '')}`);
     }
     return out.concat(last);
   }
@@ -341,7 +341,7 @@ export const Describe = (() => {
     const desc = Loc.raw('desc_' + name) || Loc.raw(name + '_desc');
     let html = '';
     if (lines.length) {
-      html += '<ul class="mods">' + lines.map(l => `<li>${l}</li>`).join('') + '</ul>';
+      html += '<ul class="mods">' + lines.map(line => `<li>${line}</li>`).join('') + '</ul>';
     }
     if (desc && ctx && ctx.opts.showModDesc) {
       html += `<div class="moddesc">${Loc.format(desc, { icon: icon })}</div>`;
@@ -514,21 +514,21 @@ export const Describe = (() => {
   });
   // triggers whose value is a fraction but read as a percentage
   // numeric triggers that read better as a whole sentence: (comparison, value) -> text
-  const plural = (n: string, one: string, many: string) => parseFloat(n) === 1 ? one : many;
-  const SENT_T: Record<string, (cmp: string, n: string) => string> = {
-    treasury: (c, n) => `Has ${c} ${Y(n)} in the treasury`,
-    num_of_times_expanded_infrastructure: (c, n) => `Infrastructure has been expanded ${c} ${Y(n)} ${plural(n, 'time', 'times')}`,
-    num_of_times_improved: (c, n) => `Has been developed ${c} ${Y(n)} ${plural(n, 'time', 'times')}`,
-    num_of_times_improved_by_owner: (c, n) => `Has been developed by its owner ${c} ${Y(n)} ${plural(n, 'time', 'times')}`,
-    num_of_loans: (c, n) => `Has ${c} ${Y(n)} ${plural(n, 'loan', 'loans')}`,
-    num_of_cavalry: (c, n) => `Has ${c} ${Y(n)} cavalry ${plural(n, 'regiment', 'regiments')}`,
-    num_of_infantry: (c, n) => `Has ${c} ${Y(n)} infantry ${plural(n, 'regiment', 'regiments')}`,
-    num_of_artillery: (c, n) => `Has ${c} ${Y(n)} artillery ${plural(n, 'regiment', 'regiments')}`,
-    num_of_heavy_ship: (c, n) => `Has ${c} ${Y(n)} heavy ${plural(n, 'ship', 'ships')}`,
-    num_of_light_ship: (c, n) => `Has ${c} ${Y(n)} light ${plural(n, 'ship', 'ships')}`,
-    num_of_galley: (c, n) => `Has ${c} ${Y(n)} ${plural(n, 'galley', 'galleys')}`,
-    num_of_transport: (c, n) => `Has ${c} ${Y(n)} ${plural(n, 'transport', 'transports')}`,
-    years_of_income: (c, n) => `Has ${c} ${Y(n)} years of income in the treasury`,
+  const plural = (count: string, one: string, many: string) => parseFloat(count) === 1 ? one : many;
+  const SENT_T: Record<string, (cmp: string, count: string) => string> = {
+    treasury: (comparison, count) => `Has ${comparison} ${yellow(count)} in the treasury`,
+    num_of_times_expanded_infrastructure: (comparison, count) => `Infrastructure has been expanded ${comparison} ${yellow(count)} ${plural(count, 'time', 'times')}`,
+    num_of_times_improved: (comparison, count) => `Has been developed ${comparison} ${yellow(count)} ${plural(count, 'time', 'times')}`,
+    num_of_times_improved_by_owner: (comparison, count) => `Has been developed by its owner ${comparison} ${yellow(count)} ${plural(count, 'time', 'times')}`,
+    num_of_loans: (comparison, count) => `Has ${comparison} ${yellow(count)} ${plural(count, 'loan', 'loans')}`,
+    num_of_cavalry: (comparison, count) => `Has ${comparison} ${yellow(count)} cavalry ${plural(count, 'regiment', 'regiments')}`,
+    num_of_infantry: (comparison, count) => `Has ${comparison} ${yellow(count)} infantry ${plural(count, 'regiment', 'regiments')}`,
+    num_of_artillery: (comparison, count) => `Has ${comparison} ${yellow(count)} artillery ${plural(count, 'regiment', 'regiments')}`,
+    num_of_heavy_ship: (comparison, count) => `Has ${comparison} ${yellow(count)} heavy ${plural(count, 'ship', 'ships')}`,
+    num_of_light_ship: (comparison, count) => `Has ${comparison} ${yellow(count)} light ${plural(count, 'ship', 'ships')}`,
+    num_of_galley: (comparison, count) => `Has ${comparison} ${yellow(count)} ${plural(count, 'galley', 'galleys')}`,
+    num_of_transport: (comparison, count) => `Has ${comparison} ${yellow(count)} ${plural(count, 'transport', 'transports')}`,
+    years_of_income: (comparison, count) => `Has ${comparison} ${yellow(count)} years of income in the treasury`,
   };
   // triggers whose value is already in percentage points
   const PCTPT_T = new Set(['liberty_desire', 'local_autonomy', 'inflation', 'crown_land_share', 'average_autonomy', 'average_home_autonomy', 'mercantilism', 'war_score']);
@@ -639,121 +639,121 @@ export const Describe = (() => {
     is_client_nation: 'Is a client state',
   };
   // triggers taking a value
-  const VAL_T = dropEmpty<(v: string) => string>({
-    advisor: v => `Employs ${an(locName(v))} ${Y(locName(v))}`,
-    has_age_ability: v => `Has unlocked the age ability ${Y(locName(v))}`,
-    consort_culture: v => `Consort culture is ${Y(locName(v))}`,
-    template: v => `Is ${Y(locName(v))}`,
-    has_church_aspect: v => `Has the church aspect ${Y(locName(v))}`,
-    has_unlocked_cult: v => `Has unlocked the cult ${Y(locName(v))}`,
+  const VAL_T = dropEmpty<(value: string) => string>({
+    advisor: value => `Employs ${an(locName(value))} ${yellow(locName(value))}`,
+    has_age_ability: value => `Has unlocked the age ability ${yellow(locName(value))}`,
+    consort_culture: value => `Consort culture is ${yellow(locName(value))}`,
+    template: value => `Is ${yellow(locName(value))}`,
+    has_church_aspect: value => `Has the church aspect ${yellow(locName(value))}`,
+    has_unlocked_cult: value => `Has unlocked the cult ${yellow(locName(value))}`,
     has_heir: null,
-    tag: v => `Is ${country(v)}`,
-    was_tag: v => `Was ${country(v)} at some point`,
-    is_or_was_tag: v => `Is or was ${country(v)}`,
-    owned_by: v => `Is owned by ${country(v)}`,
-    controlled_by: v => `Is controlled by ${country(v)}`,
-    owns: v => `Owns ${province(v)}`,
-    owns_core_province: v => `Owns ${province(v)} as a core`,
-    controls: v => `Controls ${province(v)}`,
-    owns_or_vassal_of: v => `Owns ${province(v)} or is a vassal of its owner`,
-    owns_or_subject_of: v => `${province(v)} is owned by us or our subject`,
-    owns_or_non_sovereign_subject_of: v => `${province(v)} is owned by us or our non-tributary subject`,
-    country_or_subject_holds: v => `Is owned by ${country(v)} or ${its(v)} subjects`,
-    country_or_non_sovereign_subject_holds: v => `Is owned by ${country(v)} or ${its(v)} non-tributary subjects`,
-    country_or_subject_holds_or_uncolonized: v => `Is owned by ${country(v)}, ${its(v)} subjects, or uncolonized`,
-    owned_by_subject_of: v => `Is owned by a subject of ${country(v)}`,
-    is_core: v => `Is a core of ${country(v)}`,
-    is_claim: v => `${subj(v, 'has', 'have')} a claim on it`,
-    is_permanent_claim: v => `${subj(v, 'has', 'have')} a permanent claim on it`,
-    is_capital_of: v => `Is the capital of ${country(v)}`,
-    capital: v => `Capital is ${province(v)}`,
-    province_id: v => `Is ${province(v)}`,
-    culture: v => isTag(v) || SCOPE_WORDS[String(v)] ? `Culture is the same as ${sameAs(v)}` : `Culture is ${Y(locName(v))}`,
-    primary_culture: v => `Primary culture is ${Y(locName(v))}`,
-    culture_group: v => `Culture group is ${Y(locName(v))}`,
-    accepted_culture: v => `${Y(locName(v))} is an accepted culture`,
-    religion: v => `Religion is ${isTag(v) || SCOPE_WORDS[String(v)] ? 'the same as ' + sameAs(v) : Y(locName(v))}`,
-    religion_group: v => `Religion group is ${Y(locName(v))}`,
-    dominant_religion: v => `Dominant religion is ${Y(locName(v))}`,
-    secondary_religion: v => `Secondary religion is ${Y(locName(v))}`,
-    trade_goods: v => `Produces ${Y(locName(v))}`,
-    has_terrain: v => `Terrain is ${Y(locName(v))}`,
-    has_climate: v => `Climate is ${Y(locName(v))}`,
-    has_winter: v => `Has ${Y(locName(v))}`,
-    has_monsoon: v => `Has ${Y(locName(v))}`,
-    continent: v => `Is in ${Y(locName(v))}`,
-    area: v => `Is in the ${Y(locName(v))} area`,
-    region: v => `Is in the ${Y(locName(v))} region`,
-    superregion: v => `Is in the ${Y(locName(v))} super-region`,
-    colonial_region: v => `Is in ${Y(locName(v))}`,
-    province_group: v => `Is in province group ${Y(locName(v))}`,
-    trade_node: v => `Is in the ${Y(locName(v))} trade node`,
-    has_building: v => `Has a ${Y(locName(v))}`,
-    has_province_modifier: v => `Has the province modifier ${Y(locName(v))}`,
-    has_country_modifier: v => `Has the country modifier ${Y(locName(v))}`,
-    has_ruler_modifier: v => `Ruler has the modifier ${Y(locName(v))}`,
-    has_country_flag: v => `Has country flag ${code(v)}`,
-    has_province_flag: v => `Has province flag ${code(v)}`,
-    has_global_flag: v => `Global flag ${code(v)} is set`,
-    has_ruler_flag: v => `Ruler has flag ${code(v)}`,
-    has_heir_flag: v => `Heir has flag ${code(v)}`,
+    tag: value => `Is ${country(value)}`,
+    was_tag: value => `Was ${country(value)} at some point`,
+    is_or_was_tag: value => `Is or was ${country(value)}`,
+    owned_by: value => `Is owned by ${country(value)}`,
+    controlled_by: value => `Is controlled by ${country(value)}`,
+    owns: value => `Owns ${province(value)}`,
+    owns_core_province: value => `Owns ${province(value)} as a core`,
+    controls: value => `Controls ${province(value)}`,
+    owns_or_vassal_of: value => `Owns ${province(value)} or is a vassal of its owner`,
+    owns_or_subject_of: value => `${province(value)} is owned by us or our subject`,
+    owns_or_non_sovereign_subject_of: value => `${province(value)} is owned by us or our non-tributary subject`,
+    country_or_subject_holds: value => `Is owned by ${country(value)} or ${its(value)} subjects`,
+    country_or_non_sovereign_subject_holds: value => `Is owned by ${country(value)} or ${its(value)} non-tributary subjects`,
+    country_or_subject_holds_or_uncolonized: value => `Is owned by ${country(value)}, ${its(value)} subjects, or uncolonized`,
+    owned_by_subject_of: value => `Is owned by a subject of ${country(value)}`,
+    is_core: value => `Is a core of ${country(value)}`,
+    is_claim: value => `${subj(value, 'has', 'have')} a claim on it`,
+    is_permanent_claim: value => `${subj(value, 'has', 'have')} a permanent claim on it`,
+    is_capital_of: value => `Is the capital of ${country(value)}`,
+    capital: value => `Capital is ${province(value)}`,
+    province_id: value => `Is ${province(value)}`,
+    culture: value => isTag(value) || SCOPE_WORDS[String(value)] ? `Culture is the same as ${sameAs(value)}` : `Culture is ${yellow(locName(value))}`,
+    primary_culture: value => `Primary culture is ${yellow(locName(value))}`,
+    culture_group: value => `Culture group is ${yellow(locName(value))}`,
+    accepted_culture: value => `${yellow(locName(value))} is an accepted culture`,
+    religion: value => `Religion is ${isTag(value) || SCOPE_WORDS[String(value)] ? 'the same as ' + sameAs(value) : yellow(locName(value))}`,
+    religion_group: value => `Religion group is ${yellow(locName(value))}`,
+    dominant_religion: value => `Dominant religion is ${yellow(locName(value))}`,
+    secondary_religion: value => `Secondary religion is ${yellow(locName(value))}`,
+    trade_goods: value => `Produces ${yellow(locName(value))}`,
+    has_terrain: value => `Terrain is ${yellow(locName(value))}`,
+    has_climate: value => `Climate is ${yellow(locName(value))}`,
+    has_winter: value => `Has ${yellow(locName(value))}`,
+    has_monsoon: value => `Has ${yellow(locName(value))}`,
+    continent: value => `Is in ${yellow(locName(value))}`,
+    area: value => `Is in the ${yellow(locName(value))} area`,
+    region: value => `Is in the ${yellow(locName(value))} region`,
+    superregion: value => `Is in the ${yellow(locName(value))} super-region`,
+    colonial_region: value => `Is in ${yellow(locName(value))}`,
+    province_group: value => `Is in province group ${yellow(locName(value))}`,
+    trade_node: value => `Is in the ${yellow(locName(value))} trade node`,
+    has_building: value => `Has a ${yellow(locName(value))}`,
+    has_province_modifier: value => `Has the province modifier ${yellow(locName(value))}`,
+    has_country_modifier: value => `Has the country modifier ${yellow(locName(value))}`,
+    has_ruler_modifier: value => `Ruler has the modifier ${yellow(locName(value))}`,
+    has_country_flag: value => `Has country flag ${code(value)}`,
+    has_province_flag: value => `Has province flag ${code(value)}`,
+    has_global_flag: value => `Global flag ${code(value)} is set`,
+    has_ruler_flag: value => `Ruler has flag ${code(value)}`,
+    has_heir_flag: value => `Heir has flag ${code(value)}`,
     had_country_flag: null,
-    has_saved_event_target: v => `Event target ${code(v)} is saved`,
-    has_saved_global_event_target: v => `Global event target ${code(v)} is saved`,
-    has_idea_group: v => `Has the ${Y(locName(v))} idea group`,
-    full_idea_group: v => `Has completed the ${Y(locName(v))} idea group`,
-    has_idea: v => `Has the idea ${Y(locName(v))}`,
-    government: v => `Government is ${Y(locName(v))}`,
-    has_reform: v => `Has the government reform ${Y(locName(v))}`,
-    technology_group: v => `Technology group is ${Y(locName(v))}`,
-    has_institution: v => `Has embraced ${Y(locName(v))}`,
-    is_institution_enabled: v => `${Y(locName(v))} has appeared`,
-    current_age: v => `Current age is ${Y(locName(v))}`,
-    has_estate: v => `Has the ${Y(locName(v))} estate`,
-    has_estate_privilege: v => `Has granted the estate privilege ${Y(locName(v))}`,
-    has_state_edict: v => `Has the state edict ${Y(locName(v))}`,
-    has_disaster: v => `Is suffering the disaster ${Y(locName(v))}`,
-    has_great_project: v => `Has the monument ${Y(locName(v))}`,
-    has_government_attribute: v => `Government has the attribute ${Y(modifierName(v))}`,
-    has_dlc: v => `Has DLC ${Y(esc(v))}`,
-    alliance_with: v => `Is allied with ${country(v)}`,
-    is_subject_of: v => isRoot(v) ? `Is ${Y('our')} subject` : `Is a subject of ${country(v)}`,
-    vassal_of: v => isRoot(v) ? `Is ${Y('our')} vassal` : `Is a vassal of ${country(v)}`,
-    overlord_of: v => `Is the overlord of ${country(v)}`,
-    junior_union_with: v => `Is the junior partner of ${country(v)}`,
-    senior_union_with: v => `Is the senior partner of ${country(v)}`,
-    marriage_with: v => `Has a royal marriage with ${country(v)}`,
-    war_with: v => `Is at war with ${country(v)}`,
-    truce_with: v => `Has a truce with ${country(v)}`,
-    is_rival: v => `Is a rival of ${country(v)}`,
-    is_enemy: v => `Is an enemy of ${country(v)}`,
-    is_neighbor_of: v => `Borders ${country(v)}`,
-    has_discovered: v => `Has discovered ${province(v)}`,
-    guarantees: v => `Guarantees ${country(v)}`,
-    is_colonial_nation_of: v => `Is a colonial nation of ${country(v)}`,
-    trade_embargo_by: v => `Is embargoed by ${country(v)}`,
-    trade_embargoing: v => `Is embargoing ${country(v)}`,
+    has_saved_event_target: value => `Event target ${code(value)} is saved`,
+    has_saved_global_event_target: value => `Global event target ${code(value)} is saved`,
+    has_idea_group: value => `Has the ${yellow(locName(value))} idea group`,
+    full_idea_group: value => `Has completed the ${yellow(locName(value))} idea group`,
+    has_idea: value => `Has the idea ${yellow(locName(value))}`,
+    government: value => `Government is ${yellow(locName(value))}`,
+    has_reform: value => `Has the government reform ${yellow(locName(value))}`,
+    technology_group: value => `Technology group is ${yellow(locName(value))}`,
+    has_institution: value => `Has embraced ${yellow(locName(value))}`,
+    is_institution_enabled: value => `${yellow(locName(value))} has appeared`,
+    current_age: value => `Current age is ${yellow(locName(value))}`,
+    has_estate: value => `Has the ${yellow(locName(value))} estate`,
+    has_estate_privilege: value => `Has granted the estate privilege ${yellow(locName(value))}`,
+    has_state_edict: value => `Has the state edict ${yellow(locName(value))}`,
+    has_disaster: value => `Is suffering the disaster ${yellow(locName(value))}`,
+    has_great_project: value => `Has the monument ${yellow(locName(value))}`,
+    has_government_attribute: value => `Government has the attribute ${yellow(modifierName(value))}`,
+    has_dlc: value => `Has DLC ${yellow(escape(value))}`,
+    alliance_with: value => `Is allied with ${country(value)}`,
+    is_subject_of: value => isRoot(value) ? `Is ${yellow('our')} subject` : `Is a subject of ${country(value)}`,
+    vassal_of: value => isRoot(value) ? `Is ${yellow('our')} vassal` : `Is a vassal of ${country(value)}`,
+    overlord_of: value => `Is the overlord of ${country(value)}`,
+    junior_union_with: value => `Is the junior partner of ${country(value)}`,
+    senior_union_with: value => `Is the senior partner of ${country(value)}`,
+    marriage_with: value => `Has a royal marriage with ${country(value)}`,
+    war_with: value => `Is at war with ${country(value)}`,
+    truce_with: value => `Has a truce with ${country(value)}`,
+    is_rival: value => `Is a rival of ${country(value)}`,
+    is_enemy: value => `Is an enemy of ${country(value)}`,
+    is_neighbor_of: value => `Borders ${country(value)}`,
+    has_discovered: value => `Has discovered ${province(value)}`,
+    guarantees: value => `Guarantees ${country(value)}`,
+    is_colonial_nation_of: value => `Is a colonial nation of ${country(value)}`,
+    trade_embargo_by: value => `Is embargoed by ${country(value)}`,
+    trade_embargoing: value => `Is embargoing ${country(value)}`,
     has_spy_network_from: null,
     has_spy_network_in: null,
-    tribal_land_of: v => `Is tribal land of ${country(v)}`,
-    is_subject_of_type: v => { const n = locName(v); return `Is ${an(n)} ${Y(n)}`; },
+    tribal_land_of: value => `Is tribal land of ${country(value)}`,
+    is_subject_of_type: value => { const name = locName(value); return `Is ${an(name)} ${yellow(name)}`; },
     num_of_owned_provinces_with: null,
-    has_construction: v => `Is constructing a ${Y(locName(v))}`,
+    has_construction: value => `Is constructing a ${yellow(locName(value))}`,
     employed_advisor: null,
-    has_personal_deity: v => `Worships ${Y(locName(v))}`,
-    has_unit_type: v => `Uses ${Y(locName(v))} units`,
-    mission_completed: v => `Has completed the mission ${Y(missionTitle(v))}`,
+    has_personal_deity: value => `Worships ${yellow(locName(value))}`,
+    has_unit_type: value => `Uses ${yellow(locName(value))} units`,
+    mission_completed: value => `Has completed the mission ${yellow(missionTitle(value))}`,
     has_completed_mission: null,
-    ruler_has_personality: v => `Ruler has the ${Y(personalityName(v))} trait`,
-    heir_has_personality: v => `Heir has the ${Y(personalityName(v))} trait`,
-    consort_has_personality: v => `Consort has the ${Y(personalityName(v))} trait`,
-    dynasty: v => `Ruler dynasty is ${Y(locName(v))}`,
-    faction_in_power: v => `${Y(locName(v))} faction is in power`,
-    is_incident_happened: v => `Incident ${Y(locName(v))} has happened`,
-    hre_reform_passed: v => `Imperial reform ${Y(locName(v))} has been passed`,
-    has_harmonized_with: v => `Has harmonized with ${Y(locName(v))}`,
-    has_mercenary_company: v => `Has hired ${Y(locName(v))}`,
-    has_leader: v => `Has the leader ${Y(esc(v))}`,
+    ruler_has_personality: value => `Ruler has the ${yellow(personalityName(value))} trait`,
+    heir_has_personality: value => `Heir has the ${yellow(personalityName(value))} trait`,
+    consort_has_personality: value => `Consort has the ${yellow(personalityName(value))} trait`,
+    dynasty: value => `Ruler dynasty is ${yellow(locName(value))}`,
+    faction_in_power: value => `${yellow(locName(value))} faction is in power`,
+    is_incident_happened: value => `Incident ${yellow(locName(value))} has happened`,
+    hre_reform_passed: value => `Imperial reform ${yellow(locName(value))} has been passed`,
+    has_harmonized_with: value => `Has harmonized with ${yellow(locName(value))}`,
+    has_mercenary_company: value => `Has hired ${yellow(locName(value))}`,
+    has_leader: value => `Has the leader ${yellow(escape(value))}`,
     has_adm_advisor: null,
     has_dip_advisor: null,
     has_mil_advisor: null,
@@ -761,26 +761,26 @@ export const Describe = (() => {
     rank: null,
     total_number_of_cardinals: null,
     has_opinion_modifier: null,
-    has_supply_depot: v => `Has a supply depot`,
+    has_supply_depot: value => `Has a supply depot`,
     is_capital_of_ruler: null,
-    heir_nationality: v => `Heir is from ${country(v)}`,
-    ruler_religion: v => `Ruler religion is ${Y(locName(v))}`,
-    heir_religion: v => `Heir religion is ${Y(locName(v))}`,
-    ruler_culture: v => `Ruler culture is ${Y(locName(v))}`,
-    heir_culture: v => `Heir culture is ${Y(locName(v))}`,
+    heir_nationality: value => `Heir is from ${country(value)}`,
+    ruler_religion: value => `Ruler religion is ${yellow(locName(value))}`,
+    heir_religion: value => `Heir religion is ${yellow(locName(value))}`,
+    ruler_culture: value => `Ruler culture is ${yellow(locName(value))}`,
+    heir_culture: value => `Heir culture is ${yellow(locName(value))}`,
     has_trade_company_investment_in_area: null,
     has_casus_belli: null,
     has_climate_type: null,
-    is_in_trade_league_with: v => `Is in a trade league with ${country(v)}`,
-    is_league_enemy: v => `Is a league enemy of ${country(v)}`,
+    is_in_trade_league_with: value => `Is in a trade league with ${country(value)}`,
+    is_league_enemy: value => `Is a league enemy of ${country(value)}`,
     produces_more_than: null,
-    is_strongest_trade_power: v => `Is the strongest trade power in ${country(v)}`,
+    is_strongest_trade_power: value => `Is the strongest trade power in ${country(value)}`,
     has_owner_religion: null,
-    has_won_war_against: v => `Has won a war against ${country(v)}`,
+    has_won_war_against: value => `Has won a war against ${country(value)}`,
     controlled_by_owner: null,
     is_looted: null,
     is_subject_of_type_with_overlord: null,
-    preferred_emperor: v => `${subj(v, 'is', 'are')} the preferred Emperor`,
+    preferred_emperor: value => `${subj(value, 'is', 'are')} the preferred Emperor`,
     has_privateer_share_in_trade_node: null,
     is_great_power_or_has_hegemony: null,
     has_heir_leader_from: null,
@@ -793,8 +793,8 @@ export const Describe = (() => {
   });
 
   function missionTitle(name: string) {
-    const r = Loc.raw(name + '_title');
-    return r !== undefined ? Loc.format(r) : esc(humanize(name));
+    const title = Loc.raw(name + '_title');
+    return title !== undefined ? Loc.format(title) : escape(humanize(name));
   }
 
   // ---------- iterators & scopes ----------
@@ -955,121 +955,121 @@ export const Describe = (() => {
     add_mana: [''],
     add_estate_loyalty_never: [''],
   };
-  Object.keys(ADD_E).forEach(k => { if (!ADD_E[k][0]) {
-    delete ADD_E[k];
+  Object.keys(ADD_E).forEach(key => { if (!ADD_E[key][0]) {
+    delete ADD_E[key];
   } });
 
-  const VAL_E = dropEmpty<(v: string) => string>({
-    center_of_trade: v => `Center of trade level becomes ${Y(esc(v))}`,
-    set_country_flag: v => `<span class="dim">Set country flag ${code(v)}</span>`,
-    clr_country_flag: v => `<span class="dim">Clear country flag ${code(v)}</span>`,
-    set_province_flag: v => `<span class="dim">Set province flag ${code(v)}</span>`,
-    clr_province_flag: v => `<span class="dim">Clear province flag ${code(v)}</span>`,
-    set_global_flag: v => `<span class="dim">Set global flag ${code(v)}</span>`,
-    clr_global_flag: v => `<span class="dim">Clear global flag ${code(v)}</span>`,
-    set_ruler_flag: v => `<span class="dim">Set ruler flag ${code(v)}</span>`,
-    clr_ruler_flag: v => `<span class="dim">Clear ruler flag ${code(v)}</span>`,
-    save_event_target_as: v => `<span class="dim">Save this as event target ${code(v)}</span>`,
-    save_global_event_target_as: v => `<span class="dim">Save this as global event target ${code(v)}</span>`,
-    clear_global_event_target: v => `<span class="dim">Clear global event target ${code(v)}</span>`,
-    change_culture: v => `Change culture to ${isTag(v) || SCOPE_WORDS[String(v)] ? sameAs(v) : Y(locName(v))}`,
-    change_religion: v => `Change religion to ${isTag(v) || SCOPE_WORDS[String(v)] ? sameAs(v) : Y(locName(v))}`,
-    change_primary_culture: v => `Change primary culture to ${isTag(v) || SCOPE_WORDS[String(v)] ? sameAs(v) : Y(locName(v))}`,
-    add_accepted_culture: v => `Accept the ${Y(locName(v))} culture`,
-    remove_accepted_culture: v => `No longer accept the ${Y(locName(v))} culture`,
-    change_trade_goods: v => `Change trade goods to ${Y(locName(v))}`,
-    change_technology_group: v => `Change technology group to ${Y(locName(v))}`,
-    change_unit_type: v => `Change unit type to ${Y(locName(v))}`,
-    change_government: v => `Change government to ${Y(locName(v))}`,
-    add_government_reform: v => `Enact the government reform ${Y(locName(v))}`,
-    remove_government_reform: v => `Remove the government reform ${Y(locName(v))}`,
-    set_government_rank: v => `Set government rank to ${Y(locName('RANK_' + v) || v)}`,
-    add_building: v => `Gain a ${Y(locName(v))}`,
-    remove_building: v => `Lose the ${Y(locName(v))}`,
-    remove_country_modifier: v => `Lose the country modifier ${Y(locName(v))}`,
-    remove_province_modifier: v => `Lose the province modifier ${Y(locName(v))}`,
-    remove_ruler_modifier: v => `Lose the ruler modifier ${Y(locName(v))}`,
-    remove_province_triggered_modifier: v => `Lose ${Y(locName(v))}`,
-    add_idea: v => `Gain the idea ${Y(locName(v))}`,
-    add_idea_group: v => `Gain the idea group ${Y(locName(v))}`,
-    set_capital: v => `Move the capital to ${province(v)}`,
-    move_capital: v => `Move the capital to ${province(v)}`,
-    rename_capital: v => `Rename the capital to ${Y(esc(v))}`,
-    change_province_name: v => `Rename the province to ${Y(esc(v))}`,
-    rename_province: v => `Rename the province to ${Y(esc(v))}`,
-    change_tag: v => `Become ${country(v)}`,
-    override_country_name: v => `Our country is now called ${Y(locName(v))}`,
+  const VAL_E = dropEmpty<(value: string) => string>({
+    center_of_trade: value => `Center of trade level becomes ${yellow(escape(value))}`,
+    set_country_flag: value => `<span class="dim">Set country flag ${code(value)}</span>`,
+    clr_country_flag: value => `<span class="dim">Clear country flag ${code(value)}</span>`,
+    set_province_flag: value => `<span class="dim">Set province flag ${code(value)}</span>`,
+    clr_province_flag: value => `<span class="dim">Clear province flag ${code(value)}</span>`,
+    set_global_flag: value => `<span class="dim">Set global flag ${code(value)}</span>`,
+    clr_global_flag: value => `<span class="dim">Clear global flag ${code(value)}</span>`,
+    set_ruler_flag: value => `<span class="dim">Set ruler flag ${code(value)}</span>`,
+    clr_ruler_flag: value => `<span class="dim">Clear ruler flag ${code(value)}</span>`,
+    save_event_target_as: value => `<span class="dim">Save this as event target ${code(value)}</span>`,
+    save_global_event_target_as: value => `<span class="dim">Save this as global event target ${code(value)}</span>`,
+    clear_global_event_target: value => `<span class="dim">Clear global event target ${code(value)}</span>`,
+    change_culture: value => `Change culture to ${isTag(value) || SCOPE_WORDS[String(value)] ? sameAs(value) : yellow(locName(value))}`,
+    change_religion: value => `Change religion to ${isTag(value) || SCOPE_WORDS[String(value)] ? sameAs(value) : yellow(locName(value))}`,
+    change_primary_culture: value => `Change primary culture to ${isTag(value) || SCOPE_WORDS[String(value)] ? sameAs(value) : yellow(locName(value))}`,
+    add_accepted_culture: value => `Accept the ${yellow(locName(value))} culture`,
+    remove_accepted_culture: value => `No longer accept the ${yellow(locName(value))} culture`,
+    change_trade_goods: value => `Change trade goods to ${yellow(locName(value))}`,
+    change_technology_group: value => `Change technology group to ${yellow(locName(value))}`,
+    change_unit_type: value => `Change unit type to ${yellow(locName(value))}`,
+    change_government: value => `Change government to ${yellow(locName(value))}`,
+    add_government_reform: value => `Enact the government reform ${yellow(locName(value))}`,
+    remove_government_reform: value => `Remove the government reform ${yellow(locName(value))}`,
+    set_government_rank: value => `Set government rank to ${yellow(locName('RANK_' + value) || value)}`,
+    add_building: value => `Gain a ${yellow(locName(value))}`,
+    remove_building: value => `Lose the ${yellow(locName(value))}`,
+    remove_country_modifier: value => `Lose the country modifier ${yellow(locName(value))}`,
+    remove_province_modifier: value => `Lose the province modifier ${yellow(locName(value))}`,
+    remove_ruler_modifier: value => `Lose the ruler modifier ${yellow(locName(value))}`,
+    remove_province_triggered_modifier: value => `Lose ${yellow(locName(value))}`,
+    add_idea: value => `Gain the idea ${yellow(locName(value))}`,
+    add_idea_group: value => `Gain the idea group ${yellow(locName(value))}`,
+    set_capital: value => `Move the capital to ${province(value)}`,
+    move_capital: value => `Move the capital to ${province(value)}`,
+    rename_capital: value => `Rename the capital to ${yellow(escape(value))}`,
+    change_province_name: value => `Rename the province to ${yellow(escape(value))}`,
+    rename_province: value => `Rename the province to ${yellow(escape(value))}`,
+    change_tag: value => `Become ${country(value)}`,
+    override_country_name: value => `Our country is now called ${yellow(locName(value))}`,
     restore_country_name: () => 'Restore our original country name',
-    add_ruler_personality: v => `Ruler gains the ${Y(personalityName(v))} trait`,
-    add_heir_personality: v => `Heir gains the ${Y(personalityName(v))} trait`,
-    remove_ruler_personality: v => `Ruler loses the ${Y(personalityName(v))} trait`,
-    add_consort_personality: v => `Consort gains the ${Y(personalityName(v))} trait`,
-    complete_mission: v => `Complete the mission ${Y(missionTitle(v))}`,
+    add_ruler_personality: value => `Ruler gains the ${yellow(personalityName(value))} trait`,
+    add_heir_personality: value => `Heir gains the ${yellow(personalityName(value))} trait`,
+    remove_ruler_personality: value => `Ruler loses the ${yellow(personalityName(value))} trait`,
+    add_consort_personality: value => `Consort gains the ${yellow(personalityName(value))} trait`,
+    complete_mission: value => `Complete the mission ${yellow(missionTitle(value))}`,
     swap_non_generic_missions: () => 'Unlock new missions (swap in country-specific mission trees)',
-    discover_country: v => `Discover the territory known to ${country(v)}`,
-    add_historical_friend: v => `Become historical friends with ${country(v)}`,
-    add_historical_rival: v => `Become historical rivals with ${country(v)}`,
-    remove_historical_friend: v => `No longer historical friends with ${country(v)}`,
-    release: v => `Release ${country(v)}`,
-    vassalize: v => `${subj(v, 'becomes', 'become')} our vassal`,
-    inherit: v => `Inherit ${country(v)}`,
-    create_alliance: v => `Form an alliance with ${country(v)}`,
-    create_marriage: v => `Form a royal marriage with ${country(v)}`,
-    create_vassal: v => `${subj(v, 'becomes', 'become')} our vassal`,
-    create_union: v => `Form a personal union over ${country(v)}`,
-    break_alliance: v => `Break the alliance with ${country(v)}`,
-    break_union: v => `Break the union with ${country(v)}`,
-    white_peace: v => `White peace with ${country(v)}`,
+    discover_country: value => `Discover the territory known to ${country(value)}`,
+    add_historical_friend: value => `Become historical friends with ${country(value)}`,
+    add_historical_rival: value => `Become historical rivals with ${country(value)}`,
+    remove_historical_friend: value => `No longer historical friends with ${country(value)}`,
+    release: value => `Release ${country(value)}`,
+    vassalize: value => `${subj(value, 'becomes', 'become')} our vassal`,
+    inherit: value => `Inherit ${country(value)}`,
+    create_alliance: value => `Form an alliance with ${country(value)}`,
+    create_marriage: value => `Form a royal marriage with ${country(value)}`,
+    create_vassal: value => `${subj(value, 'becomes', 'become')} our vassal`,
+    create_union: value => `Form a personal union over ${country(value)}`,
+    break_alliance: value => `Break the alliance with ${country(value)}`,
+    break_union: value => `Break the union with ${country(value)}`,
+    white_peace: value => `White peace with ${country(value)}`,
     unlock_merc_company: null,
-    set_estate_privilege: v => `Grant the privilege ${Y(locName(v))}`,
-    remove_estate_privilege: v => `Revoke the privilege ${Y(locName(v))}`,
-    set_ruler_religion: v => `Ruler religion becomes ${Y(locName(v))}`,
-    set_ruler_culture: v => `Ruler culture becomes ${Y(locName(v))}`,
-    set_heir_religion: v => `Heir religion becomes ${Y(locName(v))}`,
-    set_heir_culture: v => `Heir culture becomes ${Y(locName(v))}`,
-    add_institution: v => `${Y(locName(v))} is fully embraced here`,
-    embrace_institution: v => `Embrace ${Y(locName(v))}`,
-    add_harmonized_religion: v => `Harmonize with ${Y(locName(v))}`,
-    set_hre_religion: v => `HRE official religion becomes ${Y(locName(v))}`,
-    set_personal_deity: v => `Worship ${Y(locName(v))}`,
-    add_great_project: v => `Gain the monument ${Y(locName(v))}`,
+    set_estate_privilege: value => `Grant the privilege ${yellow(locName(value))}`,
+    remove_estate_privilege: value => `Revoke the privilege ${yellow(locName(value))}`,
+    set_ruler_religion: value => `Ruler religion becomes ${yellow(locName(value))}`,
+    set_ruler_culture: value => `Ruler culture becomes ${yellow(locName(value))}`,
+    set_heir_religion: value => `Heir religion becomes ${yellow(locName(value))}`,
+    set_heir_culture: value => `Heir culture becomes ${yellow(locName(value))}`,
+    add_institution: value => `${yellow(locName(value))} is fully embraced here`,
+    embrace_institution: value => `Embrace ${yellow(locName(value))}`,
+    add_harmonized_religion: value => `Harmonize with ${yellow(locName(value))}`,
+    set_hre_religion: value => `HRE official religion becomes ${yellow(locName(value))}`,
+    set_personal_deity: value => `Worship ${yellow(locName(value))}`,
+    add_great_project: value => `Gain the monument ${yellow(locName(value))}`,
     add_trade_node_income: null,
-    change_controller: v => `Controller changes to ${country(v)}`,
-    change_owner: v => `Owner changes to ${country(v)}`,
+    change_controller: value => `Controller changes to ${country(value)}`,
+    change_owner: value => `Owner changes to ${country(value)}`,
     add_disaster_progress: null,
     remove_cores_on_province: null,
     enable_hre_leagues: () => 'Enable HRE leagues',
     add_cardinal: () => papal('Gain a cardinal'),
-    set_papal_controller: v => papal(`${subj(v, 'becomes', 'become')} the Papal controller`),
+    set_papal_controller: value => papal(`${subj(value, 'becomes', 'become')} the Papal controller`),
     kill_heir: () => 'The heir dies',
     kill_ruler: () => 'The ruler dies',
-    exile_ruler_as: v => `Exile the ruler`,
-    remove_advisor: v => `Remove the ${Y(locName(v))} advisor`,
-    set_dynasty: v => `Change ruler dynasty to ${Y(locName(v))}`,
-    add_reform_center: v => `Become a center of reformation for ${Y(locName(v))}`,
+    exile_ruler_as: value => `Exile the ruler`,
+    remove_advisor: value => `Remove the ${yellow(locName(value))} advisor`,
+    set_dynasty: value => `Change ruler dynasty to ${yellow(locName(value))}`,
+    add_reform_center: value => `Become a center of reformation for ${yellow(locName(value))}`,
     set_ai_attitude: null,
-    set_in_empire: v => v === 'yes' ? 'Join the HRE' : 'Leave the HRE',
+    set_in_empire: value => value === 'yes' ? 'Join the HRE' : 'Leave the HRE',
     set_hre_religion_locked: null,
     kill_units: null,
     change_mercantilism: null,
-    cede_province: v => `Cede this province to ${country(v)}`,
+    cede_province: value => `Cede this province to ${country(value)}`,
     add_permanent_power_projection: null,
     remove_estate: null,
     add_queen_heir_or_disinherit: null,
     add_cb: null,
-    set_seat_in_parliament: v => v === 'yes' ? 'Gain a seat in parliament' : 'Lose the seat in parliament',
+    set_seat_in_parliament: value => value === 'yes' ? 'Gain a seat in parliament' : 'Lose the seat in parliament',
     change_siege: null,
     set_variable_to_scope: null,
     set_revolution_target: null,
     add_named_unrest: null,
-    create_colony: v => `Create a colony of ${fmtNum(v)} settlers`,
-    add_siberian_construction: v => `Gain ${G(fmtNum(v))} Siberian frontier settlers`,
+    create_colony: value => `Create a colony of ${fmtNum(value)} settlers`,
+    add_siberian_construction: value => `Gain ${green(fmtNum(value))} Siberian frontier settlers`,
     change_estate_land_share: null,
     add_reform_progress: null,
     release_all_subjects: () => 'Release all subjects',
     join_league: null,
     convert_to_trade_company: () => 'Convert to a trade company',
-    declare_war: v => `Declare war on ${country(v)}`,
+    declare_war: value => `Declare war on ${country(value)}`,
     add_scaled_imperial_influence_never: null,
     add_age_modifier_never: null,
     change_statists_vs_orangists: null,
@@ -1085,8 +1085,8 @@ export const Describe = (() => {
   }
 
   function ul(items: (string | null | undefined)[], cls?: string) {
-    const s = items.filter(Boolean).join('');
-    return s ? `<ul${cls ? ` class="${cls}"` : ''}>${s}</ul>` : '';
+    const html = items.filter(Boolean).join('');
+    return html ? `<ul${cls ? ` class="${cls}"` : ''}>${html}</ul>` : '';
   }
 
   function scriptedLookup(key: string, mode: Mode) {
@@ -1101,41 +1101,41 @@ export const Describe = (() => {
 
   // EU4 scripted argument substitution: $arg$, $arg|default$, [[arg] ... ], [[!arg] ... ]
   function substitute(text: string, args: Record<string, string>) {
-    let t = text;
+    let remaining = text;
     // conditional blocks (may nest; loop until stable)
     for (let guard = 0; guard < 20; guard++) {
-      const m = /\[\[(!?)([\w]+)\]/.exec(t);
-      if (!m) {
+      const match = /\[\[(!?)([\w]+)\]/.exec(remaining);
+      if (!match) {
         break;
       }
       // find matching closing ]
-      let depth = 1, i = m.index + m[0].length;
-      while (i < t.length && depth > 0) {
-        if (t.startsWith('[[', i)) {
+      let depth = 1, i = match.index + match[0].length;
+      while (i < remaining.length && depth > 0) {
+        if (remaining.startsWith('[[', i)) {
           depth++;
           i += 2;
           continue;
         }
-        if (t[i] === ']') {
+        if (remaining[i] === ']') {
           depth--;
         }
         i++;
       }
-      const inner = t.slice(m.index + m[0].length, i - 1);
-      const has = Object.prototype.hasOwnProperty.call(args, m[2]);
-      const keep = m[1] === '!' ? !has : has;
-      t = t.slice(0, m.index) + (keep ? inner : '') + t.slice(i);
+      const inner = remaining.slice(match.index + match[0].length, i - 1);
+      const has = Object.prototype.hasOwnProperty.call(args, match[2]);
+      const keep = match[1] === '!' ? !has : has;
+      remaining = remaining.slice(0, match.index) + (keep ? inner : '') + remaining.slice(i);
     }
-    t = t.replace(/\$([\w]+)(?:\|([^$]*))?\$/g, (all, k: string, def: string | undefined) => Object.prototype.hasOwnProperty.call(args, k) ? args[k] : (def !== undefined ? def : all));
-    return t;
+    remaining = remaining.replace(/\$([\w]+)(?:\|([^$]*))?\$/g, (all, key: string, def: string | undefined) => Object.prototype.hasOwnProperty.call(args, key) ? args[key] : (def !== undefined ? def : all));
+    return remaining;
   }
 
   function expandScripted(def: ScriptedDef, value: Val) {
     const args: Record<string, string> = {};
     if (Array.isArray(value)) {
-      for (const n of value) {
-        if (n.op && !Array.isArray(n.v)) {
-          args[n.k] = n.v;
+      for (const node of value) {
+        if (node.op && !Array.isArray(node.value)) {
+          args[node.key] = node.value;
         }
       }
     }
@@ -1146,7 +1146,7 @@ export const Describe = (() => {
       return hit;
     }
     let ast: Block;
-    try { ast = PDX.parse(substitute(def.text, args)); } catch (e) { ast = []; }
+    try { ast = PDX.parse(substitute(def.text, args)); } catch (error) { ast = []; }
     def.cache.set(key, ast);
     return ast;
   }
@@ -1158,17 +1158,17 @@ export const Describe = (() => {
     }
     const out: string[] = [];
     for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i];
+      const scriptNode = nodes[i];
       try {
-        const r = node(n, ctx, nodes, i);
-        if (Array.isArray(r)) {
-          out.push(...r);
-        } else if (r) {
-          out.push(r);
+        const result = node(scriptNode, ctx, nodes, i);
+        if (Array.isArray(result)) {
+          out.push(...result);
+        } else if (result) {
+          out.push(result);
         }
-      } catch (e) {
-        console.warn('describe error', n, e);
-        out.push(li(`${code(n.k)} <span class="dim">(could not describe)</span>`));
+      } catch (error) {
+        console.warn('describe error', scriptNode, error);
+        out.push(li(`${code(scriptNode.key)} <span class="dim">(could not describe)</span>`));
       }
     }
     return out;
@@ -1177,168 +1177,168 @@ export const Describe = (() => {
   // see the if/else case in node(): the lines to show for an if + else pair whose branches are the same custom
   // tooltips but for a £yes£/£no£ mark, or null
   function tooltipPair(ifV: Value | null, next: PNode | undefined, ctx: Ctx) {
-    if (!next || next.k.toLowerCase() !== 'else' || !Array.isArray(ifV) || !Array.isArray(next.v)) {
+    if (!next || next.key.toLowerCase() !== 'else' || !Array.isArray(ifV) || !Array.isArray(next.value)) {
       return null;
     }
-    const keys = (b: Block) => {
-      const shown = b.filter(x => x.k.toLowerCase() !== 'limit' && !(/^hidden_(effect|trigger)$/i.test(x.k) && !ctx.opts.showHidden));
-      return shown.length && shown.every(x => x.k.toLowerCase() === 'custom_tooltip' && typeof x.v === 'string' && Loc.raw(x.v) !== undefined)
-        ? shown.map(x => String(x.v)) : null;
+    const keys = (nodes: Block) => {
+      const shown = nodes.filter(child => child.key.toLowerCase() !== 'limit' && !(/^hidden_(effect|trigger)$/i.test(child.key) && !ctx.opts.showHidden));
+      return shown.length && shown.every(child => child.key.toLowerCase() === 'custom_tooltip' && typeof child.value === 'string' && Loc.raw(child.value) !== undefined)
+        ? shown.map(child => String(child.value)) : null;
     };
-    const a = keys(ifV), b = keys(next.v);
-    if (!a || !b || a.length !== b.length) {
+    const ifKeys = keys(ifV), elseKeys = keys(next.value);
+    if (!ifKeys || !elseKeys || ifKeys.length !== elseKeys.length) {
       return null;
     }
     const unmarked = (key: string) => String(Loc.raw(key)).replace(/[£¤](yes|no)[£¤]\s*/gi, '');
-    if (!a.every((key, i) => Loc.plain(unmarked(key)).trim() === Loc.plain(unmarked(b[i])).trim())) {
+    if (!ifKeys.every((key, i) => Loc.plain(unmarked(key)).trim() === Loc.plain(unmarked(elseKeys[i])).trim())) {
       return null;
     }
-    return a.map(key => li(Loc.format(unmarked(key), { icon: icon }), '', 'custom'));
+    return ifKeys.map(key => li(Loc.format(unmarked(key), { icon: icon }), '', 'custom'));
   }
 
   function sub(ctx: Ctx, patch: Partial<Ctx>): Ctx {
     return Object.assign({}, ctx, patch, { depth: ctx.depth + 1 });
   }
 
-  function limitAndBody(v: Val, ctx: Ctx, scopeKind?: string) {
-    if (!Array.isArray(v)) {
+  function limitAndBody(value: Val, ctx: Ctx, scopeKind?: string) {
+    if (!Array.isArray(value)) {
       return { limit: '', body: [] };
     }
-    const lim = v.flatMap(n => n.k.toLowerCase() === 'limit' && Array.isArray(n.v) ? n.v : []);
-    const rest = v.filter(n => n.k.toLowerCase() !== 'limit' && !(n.k === 'type' && /^(all|any)$/i.test(String(n.v))));
+    const lim = value.flatMap(node => node.key.toLowerCase() === 'limit' && Array.isArray(node.value) ? node.value : []);
+    const rest = value.filter(node => node.key.toLowerCase() !== 'limit' && !(node.key === 'type' && /^(all|any)$/i.test(String(node.value))));
     const limHtml = lim.length ? ul(block(lim, sub(ctx, { mode: 'trigger', neg: false, scope: scopeKind || ctx.scope })), 'cond') : '';
     return { limit: limHtml, body: rest };
   }
 
   // a short limit (only "TAG exists" / simple yes-no checks) written on one line, or null
-  function inlineLimit(v: Val) {
-    if (!Array.isArray(v)) {
+  function inlineLimit(value: Val) {
+    if (!Array.isArray(value)) {
       return null;
     }
-    const lim = v.flatMap(n => n.k.toLowerCase() === 'limit' && Array.isArray(n.v) ? n.v : []).filter(n => n.op);
+    const lim = value.flatMap(node => node.key.toLowerCase() === 'limit' && Array.isArray(node.value) ? node.value : []).filter(node => node.op);
     if (!lim.length || lim.length > 4) {
       return null;
     }
-    if (lim.every(n => n.k === 'exists' && isTag(n.v))) {
-      const names = lim.map(n => country(n.v));
+    if (lim.every(node => node.key === 'exists' && isTag(node.value))) {
+      const names = lim.map(node => country(node.value));
       return (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]) + (names.length === 1 ? ' exists' : names.length === 2 ? ' both exist' : ' all exist');
     }
     return null;
   }
 
-  function node(n: PNode, ctx: Ctx, siblings: Block, idx: number) {
-    let k = n.k;
-    const { v, op } = n;
+  function node(scriptNode: PNode, ctx: Ctx, siblings: Block, idx: number) {
+    let key = scriptNode.key;
+    const { value: value, op } = scriptNode;
     const mode = ctx.mode;
     if (ctx.depth > 40) {
       return li('…');
     }
     // bare value
     if (op === null) {
-      return li(Y(esc(k)));
+      return li(yellow(escape(key)));
     }
     // keywords are case-insensitive in the game
-    const kl = k.toLowerCase();
+    const kl = key.toLowerCase();
     if (/^(and|or|not|nor|nand)$/.test(kl)) {
-      k = k.toUpperCase();
+      key = key.toUpperCase();
     }
     else if (/^(if|else|else_if|limit|hidden_effect|hidden_trigger|custom_tooltip|tooltip)$/.test(kl)) {
-      k = kl;
+      key = kl;
     }
-    if ((k === 'for' || k === 'while') && Array.isArray(v) && (PDX.get(v, 'amount') || PDX.get(v, 'count')) && PDX.get(v, 'effect') !== undefined) {
-      const amt = PDX.get(v, 'amount') || PDX.get(v, 'count');
-      let eff = PDX.get(v, 'effect');
+    if ((key === 'for' || key === 'while') && Array.isArray(value) && (PDX.get(value, 'amount') || PDX.get(value, 'count')) && PDX.get(value, 'effect') !== undefined) {
+      const amt = PDX.get(value, 'amount') || PDX.get(value, 'count');
+      let eff = PDX.get(value, 'effect');
       if (typeof eff === 'string') {
-        try { eff = PDX.parse(eff); } catch (e) { eff = []; }
+        try { eff = PDX.parse(eff); } catch (error) { eff = []; }
       }
-      return li(`<span class="logic">Repeat ${Y(esc(amt))} times:</span>`, ul(block(eff, sub(ctx, {}))));
+      return li(`<span class="logic">Repeat ${yellow(escape(amt))} times:</span>`, ul(block(eff, sub(ctx, {}))));
     }
-    if ((k === 'area' || k === 'region') && Array.isArray(v)) {
-      const type = String(PDX.get(v, 'type') || '').toLowerCase();
-      const { limit, body } = limitAndBody(v, ctx, 'province');
-      const head = mode === 'trigger' ? `${type === 'all' ? 'Every' : 'Any'} province in the same ${k}` : `Every province in the same ${k}`;
+    if ((key === 'area' || key === 'region') && Array.isArray(value)) {
+      const type = String(PDX.get(value, 'type') || '').toLowerCase();
+      const { limit, body } = limitAndBody(value, ctx, 'province');
+      const head = mode === 'trigger' ? `${type === 'all' ? 'Every' : 'Any'} province in the same ${key}` : `Every province in the same ${key}`;
       const kids = block(body, sub(ctx, { neg: false, scope: 'province', here: undefined }));
       return li(`<span class="scope">${ctx.neg ? 'NOT: ' : ''}${head}${limit ? ' where:' : ':'}</span>`, limit + (limit && kids.length ? '<div class="then">' + (mode === 'trigger' ? 'must:' : 'gets:') + '</div>' : '') + ul(kids));
     }
 
     // ---- logic ----
-    if (k === 'AND') {
+    if (key === 'AND') {
       if (ctx.neg) {
-        return li('Not all of the following are true:', ul(block(v, sub(ctx, { neg: false }))));
+        return li('Not all of the following are true:', ul(block(value, sub(ctx, { neg: false }))));
       }
-      return block(v, ctx);
+      return block(value, ctx);
     }
-    if (k === 'OR') {
+    if (key === 'OR') {
       if (ctx.neg) {
-        return li('None of the following are true:', ul(block(v, sub(ctx, { neg: false }))));
+        return li('None of the following are true:', ul(block(value, sub(ctx, { neg: false }))));
       }
       // an AND directly inside an OR is one alternative: keep it grouped
       const inner = sub(ctx, {});
-      const items = (Array.isArray(v) ? v : []).flatMap(c => /^and$/i.test(c.k) && Array.isArray(c.v)
-        ? [li('<span class="logic">All of the following:</span>', ul(block(c.v, sub(inner, {}))))]
-        : block([c], inner));
+      const items = (Array.isArray(value) ? value : []).flatMap(child => /^and$/i.test(child.key) && Array.isArray(child.value)
+        ? [li('<span class="logic">All of the following:</span>', ul(block(child.value, sub(inner, {}))))]
+        : block([child], inner));
       return li('<span class="logic">At least one of:</span>', ul(items));
     }
-    if (k === 'NOT' || k === 'NOR') {
-      const kids = Array.isArray(v) ? v.filter(x => x.op) : [];
+    if (key === 'NOT' || key === 'NOR') {
+      const kids = Array.isArray(value) ? value.filter(child => child.op) : [];
       if (ctx.neg) {
-        return block(v, sub(ctx, { neg: false }));
+        return block(value, sub(ctx, { neg: false }));
       }
-      if (kids.length === 1 && kids[0].k === 'OR' && Array.isArray(kids[0].v)) {
-        return li('<span class="logic">None of the following:</span>', ul(block(kids[0].v, sub(ctx, { neg: false }))));
+      if (kids.length === 1 && kids[0].key === 'OR' && Array.isArray(kids[0].value)) {
+        return li('<span class="logic">None of the following:</span>', ul(block(kids[0].value, sub(ctx, { neg: false }))));
       }
-      if (kids.length === 1 && kids[0].k === 'AND' && Array.isArray(kids[0].v)) {
-        return li('<span class="logic">Not all of the following:</span>', ul(block(kids[0].v, sub(ctx, { neg: false }))));
+      if (kids.length === 1 && kids[0].key === 'AND' && Array.isArray(kids[0].value)) {
+        return li('<span class="logic">Not all of the following:</span>', ul(block(kids[0].value, sub(ctx, { neg: false }))));
       }
       if (kids.length === 1) {
         return block(kids, sub(ctx, { neg: true }));
       }
-      return li('<span class="logic">None of the following:</span>', ul(block(v, sub(ctx, { neg: false }))));
+      return li('<span class="logic">None of the following:</span>', ul(block(value, sub(ctx, { neg: false }))));
     }
-    if (mode === 'trigger' && /_ideas$/.test(k) && isNum(v) && Loc.raw(k) !== undefined) {
-      return li(`${ctx.neg ? 'Has fewer than' : 'Has at least'} ${Y(esc(v))} idea${v === '1' ? '' : 's'} from ${Y(locName(k))}`);
+    if (mode === 'trigger' && /_ideas$/.test(key) && isNum(value) && Loc.raw(key) !== undefined) {
+      return li(`${ctx.neg ? 'Has fewer than' : 'Has at least'} ${yellow(escape(value))} idea${value === '1' ? '' : 's'} from ${yellow(locName(key))}`);
     }
-    if (k === 'trigger_switch' && Array.isArray(v)) {
-      const on = PDX.get(v, 'on_trigger');
-      const cases = v.filter(x => Array.isArray(x.v));
-      return li(`<span class="logic">Depending on ${esc(humanize(on || '?')).toLowerCase()}:</span>`, ul(cases.map(c =>
-        li(`${c.k === 'fallback' ? 'Otherwise' : Y(on === 'has_country_flag' || /flag/.test(String(on || '')) ? code(c.k) : locName(c.k))}:`, ul(block(c.v, sub(ctx, {})))))));
+    if (key === 'trigger_switch' && Array.isArray(value)) {
+      const on = PDX.get(value, 'on_trigger');
+      const cases = value.filter(child => Array.isArray(child.value));
+      return li(`<span class="logic">Depending on ${escape(humanize(on || '?')).toLowerCase()}:</span>`, ul(cases.map(child =>
+        li(`${child.key === 'fallback' ? 'Otherwise' : yellow(on === 'has_country_flag' || /flag/.test(String(on || '')) ? code(child.key) : locName(child.key))}:`, ul(block(child.value, sub(ctx, {})))))));
     }
-    if (mode === 'effect' && (k === 'trigger' || k === 'potential' || k === 'allow') && Array.isArray(v)) {
-      return li('<span class="logic">Only if:</span>', ul(block(v, sub(ctx, { mode: 'trigger', neg: false })), 'cond'));
+    if (mode === 'effect' && (key === 'trigger' || key === 'potential' || key === 'allow') && Array.isArray(value)) {
+      return li('<span class="logic">Only if:</span>', ul(block(value, sub(ctx, { mode: 'trigger', neg: false })), 'cond'));
     }
-    if (mode === 'trigger' && op && Data.advisorTypes && Data.advisorTypes.has(k) && isNum(v)) {
-      return li(`${ctx.neg ? 'Does NOT employ' : 'Employs'} ${an(locName(k))} ${Y(locName(k))} of skill ${Y(esc(v))} or higher`);
+    if (mode === 'trigger' && op && Data.advisorTypes && Data.advisorTypes.has(key) && isNum(value)) {
+      return li(`${ctx.neg ? 'Does NOT employ' : 'Employs'} ${an(locName(key))} ${yellow(locName(key))} of skill ${yellow(escape(value))} or higher`);
     }
-    if (k === 'NAND') {
-      return li('<span class="logic">Not all of the following:</span>', ul(block(v, sub(ctx, { neg: false }))));
+    if (key === 'NAND') {
+      return li('<span class="logic">Not all of the following:</span>', ul(block(value, sub(ctx, { neg: false }))));
     }
-    if (k === 'calc_true_if') {
-      const amt = PDX.get(v, 'amount') || '1';
-      const desc = PDX.get(v, 'desc');
+    if (key === 'calc_true_if') {
+      const amt = PDX.get(value, 'amount') || '1';
+      const desc = PDX.get(value, 'desc');
       // with a desc the game shows "At least N<desc>" instead of the list. A desc that starts on
       // its own line ("\nHave 2 Allies that…") is a full sentence that already says the number.
-      const d = desc ? Loc.raw(desc) : undefined;
-      if (d !== undefined) {
-        const inner = ctx.opts.showHidden ? ul(block(asBlock(v).filter(x => x.k !== 'amount' && x.k !== 'desc'), sub(ctx, {})), 'hidden') : '';
-        const alone = /^\s*\\n/.test(d);
-        const body = Loc.format(d.replace(/^(\\n|\s)+/, ''), { icon: icon });
-        const text = alone ? capFirst(body) : `At least ${Y(esc(amt))}${/^[:,]/.test(d.trim()) ? '' : ' '}${body}`;
+      const descText = desc ? Loc.raw(desc) : undefined;
+      if (descText !== undefined) {
+        const inner = ctx.opts.showHidden ? ul(block(asBlock(value).filter(child => child.key !== 'amount' && child.key !== 'desc'), sub(ctx, {})), 'hidden') : '';
+        const alone = /^\s*\\n/.test(descText);
+        const body = Loc.format(descText.replace(/^(\\n|\s)+/, ''), { icon: icon });
+        const text = alone ? capFirst(body) : `At least ${yellow(escape(amt))}${/^[:,]/.test(descText.trim()) ? '' : ' '}${body}`;
         return li(ctx.neg ? 'NOT: ' + text : text, inner, 'custom');
       }
-      return li(`<span class="logic">At least ${Y(esc(amt))} of the following:</span>`, ul(block(asBlock(v).filter(x => x.k !== 'amount'), sub(ctx, {}))));
+      return li(`<span class="logic">At least ${yellow(escape(amt))} of the following:</span>`, ul(block(asBlock(value).filter(child => child.key !== 'amount'), sub(ctx, {}))));
     }
-    if (k === 'hidden_effect' || k === 'hidden_trigger') {
+    if (key === 'hidden_effect' || key === 'hidden_trigger') {
       if (!ctx.opts.showHidden) {
         return null;
       }
-      return li('<span class="hidden-h">Hidden:</span>', ul(block(v, sub(ctx, {})), 'hidden'));
+      return li('<span class="hidden-h">Hidden:</span>', ul(block(value, sub(ctx, {})), 'hidden'));
     }
-    if (k === 'custom_tooltip') {
-      if (Array.isArray(v)) {
-        return block(v, ctx);
+    if (key === 'custom_tooltip') {
+      if (Array.isArray(value)) {
+        return block(value, ctx);
       }
-      let raw = Loc.raw(v);
+      let raw = Loc.raw(value);
       // in a named province's scope, [This.GetName] is that province ("…the Center of Trade in Toarnaire")
       const here = ctx.here !== undefined ? Loc.raw('PROV' + ctx.here) : undefined;
       if (raw !== undefined && here) {
@@ -1348,87 +1348,87 @@ export const Describe = (() => {
         raw = raw.replace(/\[(?:This\.)?GetName\]/gi, 'this province');
       }
       // "[Root.GetName] gains…" reads "our country gains…": still a sentence, so capitalise it
-      return li(raw !== undefined ? capFirst(Loc.format(raw, { icon: icon })) : code(v), '', 'custom');
+      return li(raw !== undefined ? capFirst(Loc.format(raw, { icon: icon })) : code(value), '', 'custom');
     }
-    if (k === 'custom_trigger_tooltip') {
-      const tt = PDX.get(v, 'tooltip');
+    if (key === 'custom_trigger_tooltip') {
+      const tt = PDX.get(value, 'tooltip');
       const text = tt != null ? (Loc.raw(tt) !== undefined ? capFirst(Loc.format(Loc.raw(tt), { icon: icon })) : code(tt)) : 'Custom condition';
-      const inner = ctx.opts.showHidden ? ul(block(asBlock(v).filter(x => x.k !== 'tooltip'), sub(ctx, {})), 'hidden') : '';
+      const inner = ctx.opts.showHidden ? ul(block(asBlock(value).filter(child => child.key !== 'tooltip'), sub(ctx, {})), 'hidden') : '';
       return li(ctx.neg ? 'NOT: ' + text : text, inner, 'custom');
     }
-    if (k === 'tooltip' && Array.isArray(v)) {
-      return block(v, ctx); // shown in the tooltip but not executed
+    if (key === 'tooltip' && Array.isArray(value)) {
+      return block(value, ctx); // shown in the tooltip but not executed
     }
-    if (k === 'tooltip' || k === 'desc') {
+    if (key === 'tooltip' || key === 'desc') {
       return null;
     }
-    if (k === 'limit') {
-      return li('<span class="logic">Only if:</span>', ul(block(v, sub(ctx, { mode: 'trigger', neg: false })), 'cond'));
+    if (key === 'limit') {
+      return li('<span class="logic">Only if:</span>', ul(block(value, sub(ctx, { mode: 'trigger', neg: false })), 'cond'));
     }
-    if (k === 'if' || k === 'else_if' || k === 'else') {
+    if (key === 'if' || key === 'else_if' || key === 'else') {
       // if = { limit = {…} custom_tooltip = X_yes_tt } else = { custom_tooltip = X_no_tt }, where both say the same thing
       // apart from a £yes£/£no£ mark: the game shows just that one line, so the viewer does too (without the mark,
       // which needs a save, and without the limit, which the tooltip already puts in words)
-      if (mode === 'effect' && k === 'if') {
-        const pair = tooltipPair(v, siblings[idx + 1], ctx);
+      if (mode === 'effect' && key === 'if') {
+        const pair = tooltipPair(value, siblings[idx + 1], ctx);
         if (pair) {
           return pair;
         }
       }
-      if (mode === 'effect' && k === 'else' && siblings[idx - 1]?.k.toLowerCase() === 'if' && tooltipPair(siblings[idx - 1].v, n, ctx)) {
+      if (mode === 'effect' && key === 'else' && siblings[idx - 1]?.key.toLowerCase() === 'if' && tooltipPair(siblings[idx - 1].value, scriptNode, ctx)) {
         return null;
       }
-      const { limit, body } = limitAndBody(v, ctx);
-      const head = k === 'if' ? 'If:' : k === 'else_if' ? 'Otherwise, if:' : 'Otherwise:';
+      const { limit, body } = limitAndBody(value, ctx);
+      const head = key === 'if' ? 'If:' : key === 'else_if' ? 'Otherwise, if:' : 'Otherwise:';
       const bodyHtml = ul(block(body, sub(ctx, {})));
       if (!bodyHtml && !limit) {
         return null;
       }
-      const inl = inlineLimit(v);
+      const inl = inlineLimit(value);
       if (inl) {
-        return li(`<span class="logic">${k === 'if' ? 'If' : 'Otherwise, if'}</span> ${inl}<span class="logic">:</span>`, bodyHtml, 'ifblock');
+        return li(`<span class="logic">${key === 'if' ? 'If' : 'Otherwise, if'}</span> ${inl}<span class="logic">:</span>`, bodyHtml, 'ifblock');
       }
       return li(`<span class="logic">${head}</span>`, limit + (limit ? '<div class="then">then:</div>' : '') + bodyHtml, 'ifblock');
     }
-    if (k === 'random_list') {
-      const opts = (Array.isArray(v) ? v : []).filter(x => Array.isArray(x.v) && isNum(x.k));
-      const total = opts.reduce((a, x) => a + parseFloat(x.k), 0) || 1;
-      return li('<span class="logic">One of the following at random:</span>', ul(opts.map(o => {
-        const kids = asBlock(o.v).filter(x => x.k !== 'modifier');
-        return li(`${Y(Math.round(parseFloat(o.k) / total * 100) + '%')} chance:`, ul(block(kids, sub(ctx, {}))));
+    if (key === 'random_list') {
+      const opts = (Array.isArray(value) ? value : []).filter(child => Array.isArray(child.value) && isNum(child.key));
+      const total = opts.reduce((sum, child) => sum + parseFloat(child.key), 0) || 1;
+      return li('<span class="logic">One of the following at random:</span>', ul(opts.map(option => {
+        const kids = asBlock(option.value).filter(child => child.key !== 'modifier');
+        return li(`${yellow(Math.round(parseFloat(option.key) / total * 100) + '%')} chance:`, ul(block(kids, sub(ctx, {}))));
       })));
     }
-    if (k === 'random' && Array.isArray(v)) {
-      const ch = PDX.get(v, 'chance');
-      return li(`<span class="logic">${ch ? Y(esc(ch) + '%') + ' chance of' : 'A random chance of'}:</span>`, ul(block(v.filter(x => x.k !== 'chance' && x.k !== 'modifier'), sub(ctx, {}))));
+    if (key === 'random' && Array.isArray(value)) {
+      const ch = PDX.get(value, 'chance');
+      return li(`<span class="logic">${ch ? yellow(escape(ch) + '%') + ' chance of' : 'A random chance of'}:</span>`, ul(block(value.filter(child => child.key !== 'chance' && child.key !== 'modifier'), sub(ctx, {}))));
     }
-    if (k === 'while' || k === 'for') {
-      const { limit, body } = limitAndBody(v, ctx);
-      return li(`<span class="logic">Repeat${limit ? ' while:' : ':'}</span>`, limit + ul(block(body.filter(x => x.k !== 'count'), sub(ctx, {}))));
+    if (key === 'while' || key === 'for') {
+      const { limit, body } = limitAndBody(value, ctx);
+      return li(`<span class="logic">Repeat${limit ? ' while:' : ':'}</span>`, limit + ul(block(body.filter(child => child.key !== 'count'), sub(ctx, {}))));
     }
 
     // ---- scripted triggers / effects ----
-    const sdef = scriptedLookup(k, mode);
-    if (sdef && !NATIVE_OVERRIDE.has(k)) {
-      if (v === 'no' && mode === 'trigger') {
-        const ast = expandScripted(sdef, v);
-        return wrapScripted(k, block(ast, sub(ctx, { neg: !ctx.neg })), ctx);
+    const sdef = scriptedLookup(key, mode);
+    if (sdef && !NATIVE_OVERRIDE.has(key)) {
+      if (value === 'no' && mode === 'trigger') {
+        const ast = expandScripted(sdef, value);
+        return wrapScripted(key, block(ast, sub(ctx, { neg: !ctx.neg })), ctx);
       }
-      const ast = expandScripted(sdef, v);
-      return wrapScripted(k, block(ast, sub(ctx, {})), ctx);
+      const ast = expandScripted(sdef, value);
+      return wrapScripted(key, block(ast, sub(ctx, {})), ctx);
     }
 
     // ---- iterators ----
-    const im = /^(any|every|random|all)_(.+)$/.exec(k);
-    if (im && Array.isArray(v) && (ITER[im[2]] || /province|country|subject|ally|rival|member|node|company|state|elector/.test(im[2]))) {
+    const im = /^(any|every|random|all)_(.+)$/.exec(key);
+    if (im && Array.isArray(value) && (ITER[im[2]] || /province|country|subject|ally|rival|member|node|company|state|elector/.test(im[2]))) {
       const label = ITER[im[2]] || humanize(im[2]).toLowerCase();
       const scopeKind = /province|node|state/.test(im[2]) ? 'province' : 'country';
-      const { limit, body } = limitAndBody(v, ctx, scopeKind);
-      const count = PDX.get(v, 'count');
-      const bodyNodes = body.filter(x => x.k !== 'count' && x.k !== 'random_limit');
+      const { limit, body } = limitAndBody(value, ctx, scopeKind);
+      const count = PDX.get(value, 'count');
+      const bodyNodes = body.filter(child => child.key !== 'count' && child.key !== 'random_limit');
       let head;
       if (im[1] === 'any') {
-        head = ctx.neg ? `No ${label}` : count ? `At least ${Y(esc(count))} ${label}${count === '1' ? '' : 's'}` : `Any ${label}`;
+        head = ctx.neg ? `No ${label}` : count ? `At least ${yellow(escape(count))} ${label}${count === '1' ? '' : 's'}` : `Any ${label}`;
       }
       else if (im[1] === 'all') {
         head = ctx.neg ? `Not every ${label}` : `Every ${label}`;
@@ -1444,49 +1444,49 @@ export const Describe = (() => {
     }
 
     // ---- specific complex triggers / effects ----
-    const special = (mode === 'trigger' ? SPECIAL_T : SPECIAL_E)[k] || SPECIAL_ANY[k];
+    const special = (mode === 'trigger' ? SPECIAL_T : SPECIAL_E)[key] || SPECIAL_ANY[key];
     if (special) {
-      const r = special(v, ctx, n);
-      if (r !== undefined) {
-        return r;
+      const result = special(value, ctx, scriptNode);
+      if (result !== undefined) {
+        return result;
       }
     }
 
     // ---- scope changes ----
-    if (Array.isArray(v)) {
+    if (Array.isArray(value)) {
       let label = null, scopeKind = ctx.scope;
-      if (SCOPES[k]) {
-        label = papal(SCOPES[k]);
-        scopeKind = /province|capital|location|sea_zone/.test(k) ? 'province' : 'country';
-        if (k === 'ROOT') {
+      if (SCOPES[key]) {
+        label = papal(SCOPES[key]);
+        scopeKind = /province|capital|location|sea_zone/.test(key) ? 'province' : 'country';
+        if (key === 'ROOT') {
           scopeKind = 'country';
         }
       }
-      else if (k.startsWith('event_target:')) {
-        label = `Saved target ${code(k.slice(13))}`;
+      else if (key.startsWith('event_target:')) {
+        label = `Saved target ${code(key.slice(13))}`;
       }
-      else if (isNum(k)) {
-        label = province(k);
+      else if (isNum(key)) {
+        label = province(key);
         scopeKind = 'province';
       }
-      else if (isTag(k)) {
-        label = country(k);
+      else if (isTag(key)) {
+        label = country(key);
         scopeKind = 'country';
       }
-      else if (Data.areas.has(k) || Data.regions.has(k) || Data.superregions.has(k) || Data.provincegroups.has(k) || Data.continents.has(k) || Data.tradenodes.has(k) || Data.colonialRegions.has(k)) {
+      else if (Data.areas.has(key) || Data.regions.has(key) || Data.superregions.has(key) || Data.provincegroups.has(key) || Data.continents.has(key) || Data.tradenodes.has(key) || Data.colonialRegions.has(key)) {
         // the game capitalises these: "Deranne Area", "Businor Region"
-        const kind = Data.areas.has(k) ? 'Area' : Data.regions.has(k) ? 'Region' : Data.superregions.has(k) ? 'Super-region' : Data.tradenodes.has(k) ? 'Trade Node' : '';
-        const type = String(PDX.get(v, 'type') || '').toLowerCase();
-        const nm = Y(locName(k)) + (kind ? ' ' + kind : '');
-        const { limit, body } = limitAndBody(v, ctx, 'province');
+        const kind = Data.areas.has(key) ? 'Area' : Data.regions.has(key) ? 'Region' : Data.superregions.has(key) ? 'Super-region' : Data.tradenodes.has(key) ? 'Trade Node' : '';
+        const type = String(PDX.get(value, 'type') || '').toLowerCase();
+        const nm = yellow(locName(key)) + (kind ? ' ' + kind : '');
+        const { limit, body } = limitAndBody(value, ctx, 'province');
         // a claim on every province of an area/region: the game says "X gains a permanent claim on Y Region."
-        if (mode === 'effect' && !limit && body.length === 1 && /^add_(permanent_)?claim$/.test(body[0].k) && !Array.isArray(body[0].v)) {
-          return li(`${who(String(body[0].v))} a ${body[0].k === 'add_claim' ? '' : 'permanent '}claim on ${nm}`);
+        if (mode === 'effect' && !limit && body.length === 1 && /^add_(permanent_)?claim$/.test(body[0].key) && !Array.isArray(body[0].value)) {
+          return li(`${who(String(body[0].value))} a ${body[0].key === 'add_claim' ? '' : 'permanent '}claim on ${nm}`);
         }
         // likewise "Culture in Mushroom Forest Region will become Dugui'hí."
-        if (mode === 'effect' && !limit && body.length === 1 && /^change_(culture|religion)$/.test(body[0].k) && !Array.isArray(body[0].v)) {
-          const to = String(body[0].v);
-          return li(`${body[0].k === 'change_culture' ? 'Culture' : 'Religion'} in ${nm} becomes ${isTag(to) || SCOPE_WORDS[to] ? sameAs(to) : Y(locName(to))}`);
+        if (mode === 'effect' && !limit && body.length === 1 && /^change_(culture|religion)$/.test(body[0].key) && !Array.isArray(body[0].value)) {
+          const to = String(body[0].value);
+          return li(`${body[0].key === 'change_culture' ? 'Culture' : 'Religion'} in ${nm} becomes ${isTag(to) || SCOPE_WORDS[to] ? sameAs(to) : yellow(locName(to))}`);
         }
         let head;
         if (mode === 'trigger') {
@@ -1499,77 +1499,77 @@ export const Describe = (() => {
         return li(`<span class="scope">${head}${limit ? ' where:' : ':'}</span>`, limit + (limit && kids.length ? '<div class="then">' + (mode === 'trigger' ? 'must:' : 'gets:') + '</div>' : '') + ul(kids));
       }
       if (label) {
-        return li(`<span class="scope">${label}${ctx.neg ? ' (must NOT):' : ':'}</span>`, ul(block(v, sub(ctx, { neg: false, scope: scopeKind, here: isNum(k) ? k : undefined }))));
+        return li(`<span class="scope">${label}${ctx.neg ? ' (must NOT):' : ':'}</span>`, ul(block(value, sub(ctx, { neg: false, scope: scopeKind, here: isNum(key) ? key : undefined }))));
       }
     }
 
     // ---- simple tables ----
     if (mode === 'trigger') {
-      if (/^num_of_/.test(k) && isNum(v)) {
-        const unit = unitName(k);
+      if (/^num_of_/.test(key) && isNum(value)) {
+        const unit = unitName(key);
         if (unit) {
-          return li(`Has ${cmp(op, ctx.neg)} ${Y(fmtNum(v))} ${esc(unit)}`);
+          return li(`Has ${cmp(op, ctx.neg)} ${yellow(fmtNum(value))} ${escape(unit)}`);
         }
       }
-      if (NUM_T[k] && !Array.isArray(v)) {
-        const name = papal(NUM_T[k]);
-        if (k === 'is_year') {
-          return li(`The year is ${cmp(op, ctx.neg)} ${Y(esc(v))}`);
+      if (NUM_T[key] && !Array.isArray(value)) {
+        const name = papal(NUM_T[key]);
+        if (key === 'is_year') {
+          return li(`The year is ${cmp(op, ctx.neg)} ${yellow(escape(value))}`);
         }
-        if (!isNum(v) && v !== '') {
-          return li(`${name} is ${ctx.neg ? 'lower than' : 'at least that of'} ${country(v)}`);
+        if (!isNum(value) && value !== '') {
+          return li(`${name} is ${ctx.neg ? 'lower than' : 'at least that of'} ${country(value)}`);
         }
-        if (SENT_T[k]) {
-          return li(SENT_T[k](cmp(op, ctx.neg), fmtNum(v)));
+        if (SENT_T[key]) {
+          return li(SENT_T[key](cmp(op, ctx.neg), fmtNum(value)));
         }
-        if (PCT_T.has(k)) {
-          return li(`${name} is ${cmp(op, ctx.neg)} ${Y(fmtNum(parseFloat(v) * 100) + '%')}`);
+        if (PCT_T.has(key)) {
+          return li(`${name} is ${cmp(op, ctx.neg)} ${yellow(fmtNum(parseFloat(value) * 100) + '%')}`);
         }
-        return li(`${name} is ${cmp(op, ctx.neg)} ${Y(fmtNum(v) + (PCTPT_T.has(k) ? '%' : ''))}`);
+        return li(`${name} is ${cmp(op, ctx.neg)} ${yellow(fmtNum(value) + (PCTPT_T.has(key) ? '%' : ''))}`);
       }
-      if (BOOL_T[k] && (v === 'yes' || v === 'no')) {
-        const pos = (v === 'yes') !== !!ctx.neg;
-        const t = papal(BOOL_T[k]);
-        return li(pos ? t : negate(t), '', pos ? '' : 'negated');
+      if (BOOL_T[key] && (value === 'yes' || value === 'no')) {
+        const pos = (value === 'yes') !== !!ctx.neg;
+        const text = papal(BOOL_T[key]);
+        return li(pos ? text : negate(text), '', pos ? '' : 'negated');
       }
-      if (VAL_T[k] && !Array.isArray(v)) {
-        const s = VAL_T[k](v);
-        return li(ctx.neg ? negate(s) : s);
+      if (VAL_T[key] && !Array.isArray(value)) {
+        const text = VAL_T[key](value);
+        return li(ctx.neg ? negate(text) : text);
       }
     } else {
-      if (ADD_E[k] && !Array.isArray(v)) {
-        const [label0, inv, mult, unit] = ADD_E[k];
+      if (ADD_E[key] && !Array.isArray(value)) {
+        const [label0, inv, mult, unit] = ADD_E[key];
         const label = papal(label0);
-        if (!isNum(v)) {
-          return li(`${label}: ${Y(esc(v))}`);
+        if (!isNum(value)) {
+          return li(`${label}: ${yellow(escape(value))}`);
         }
-        const n2 = parseFloat(v);
+        const n2 = parseFloat(value);
         if (unit === 'yoi') {
-          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years of income`);
+          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(value, inv)} years of income`);
         }
         if (unit === 'yom') {
-          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years' worth of manpower`);
+          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(value, inv)} years' worth of manpower`);
         }
         // no currency name: Anbennar has no ducats, and countries name their money differently
         if (unit === 'treasury') {
-          return li(n2 >= 0 ? `Gain ${G(fmtNum(v))} in the treasury` : `Lose ${R(fmtNum(-n2))} from the treasury`);
+          return li(n2 >= 0 ? `Gain ${green(fmtNum(value))} in the treasury` : `Lose ${red(fmtNum(-n2))} from the treasury`);
         }
         if (unit === 'yos') {
-          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(v, inv)} years' worth of sailors`);
+          return li(`${n2 >= 0 ? 'Gain' : 'Lose'} ${signed(value, inv)} years' worth of sailors`);
         }
-        const shown = mult ? String(Math.round(n2 * mult * 100) / 100) : v;
+        const shown = mult ? String(Math.round(n2 * mult * 100) / 100) : value;
         return li(`${signed(shown, inv, mult === 100 ? '%' : '')} ${label}`);
       }
-      if (VAL_E[k] && !Array.isArray(v)) {
-        return li(capFirst(VAL_E[k](v)));
+      if (VAL_E[key] && !Array.isArray(value)) {
+        return li(capFirst(VAL_E[key](value)));
       }
     }
     // effects/triggers that make sense in both
-    if (BOTH[k] && !Array.isArray(v)) {
-      return li(BOTH[k](v, ctx));
+    if (BOTH[key] && !Array.isArray(value)) {
+      return li(BOTH[key](value, ctx));
     }
 
-    return fallback(n, ctx);
+    return fallback(scriptNode, ctx);
   }
 
   function wrapScripted(name: string, items: string[], ctx: Ctx) {
@@ -1577,50 +1577,50 @@ export const Describe = (() => {
       return null;
     }
     if (ctx.opts.markScripted) {
-      return li(`<span class="scripted" title="scripted ${ctx.mode}: ${esc(name)}">${esc(name)}:</span>`, ul(items));
+      return li(`<span class="scripted" title="scripted ${ctx.mode}: ${escape(name)}">${escape(name)}:</span>`, ul(items));
     }
     return items;
   }
 
   // things like add_core/add_claim depend on scope
-  const BOTH = dropEmpty<(v: string, c: Ctx) => string>({
-    add_core: (v, c) => c.scope === 'province' ? `${who(v)} a core on this province` : `Gain a core on ${province(v)}`,
-    remove_core: (v, c) => c.scope === 'province' ? `${country(v)} loses its core on this province` : `Lose our core on ${province(v)}`,
-    add_claim: (v, c) => c.scope === 'province' ? `${who(v)} a claim on this province` : `Gain a claim on ${province(v)}`,
-    add_permanent_claim: (v, c) => c.scope === 'province' ? `${who(v)} a permanent claim on this province` : `Gain a permanent claim on ${province(v)}`,
-    remove_claim: (v, c) => c.scope === 'province' ? `${country(v)} loses its claim on this province` : `Lose our claim on ${province(v)}`,
-    add_nationalism: v => `${signed(v, true)} years of separatism`,
-    cede_province: (v, c) => c.scope === 'province' ? `This province is ceded to ${country(v)}` : `Cede ${province(v)}`,
-    add_province_triggered_modifier: v => `Gain the province modifier ${Y(locName(v))}${modifierBlock(v)}`,
+  const BOTH = dropEmpty<(value: string, ctx: Ctx) => string>({
+    add_core: (value, ctx) => ctx.scope === 'province' ? `${who(value)} a core on this province` : `Gain a core on ${province(value)}`,
+    remove_core: (value, ctx) => ctx.scope === 'province' ? `${country(value)} loses its core on this province` : `Lose our core on ${province(value)}`,
+    add_claim: (value, ctx) => ctx.scope === 'province' ? `${who(value)} a claim on this province` : `Gain a claim on ${province(value)}`,
+    add_permanent_claim: (value, ctx) => ctx.scope === 'province' ? `${who(value)} a permanent claim on this province` : `Gain a permanent claim on ${province(value)}`,
+    remove_claim: (value, ctx) => ctx.scope === 'province' ? `${country(value)} loses its claim on this province` : `Lose our claim on ${province(value)}`,
+    add_nationalism: value => `${signed(value, true)} years of separatism`,
+    cede_province: (value, ctx) => ctx.scope === 'province' ? `This province is ceded to ${country(value)}` : `Cede ${province(value)}`,
+    add_province_triggered_modifier: value => `Gain the province modifier ${yellow(locName(value))}${modifierBlock(value)}`,
     add_unit_construction: null,
   });
-  function who(v: string) {
-    return subj(v, 'gains', 'gain');
+  function who(value: string) {
+    return subj(value, 'gains', 'gain');
   }
 
   // trigger blocks with a special shape
   const SPECIAL_T = dropEmpty<Special>({
-    has_government_power: (v, ctx) => Array.isArray(v) && PDX.get(v, 'power_type') && isNum(PDX.get(v, 'value'))
-      ? li(`Has ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))} ${Y(locName(PDX.get(v, 'power_type')))}`) : undefined,
-    num_of_owned_provinces_with: (v, ctx) => countWith('owned provinces', v, ctx),
-    num_of_provinces_owned_or_owned_by_non_sovereign_subjects_with: (v, ctx) => countWith('provinces owned by us or our non-tributary subjects', v, ctx),
-    num_of_provinces_owned_or_owned_by_subjects_with: (v, ctx) => countWith('provinces owned by us or our subjects', v, ctx),
-    num_of_states_owned_or_owned_by_non_sovereign_subjects_with: (v, ctx) => countWith('states owned by us or our non-tributary subjects', v, ctx),
-    development_in_provinces: (v, ctx) => countWith('development across provinces', v, ctx),
-    has_opinion: (v, ctx) => Array.isArray(v) ? li(`${isRoot(PDX.get(v, 'who')) ? 'Their opinion' : 'Opinion'} of ${country(PDX.get(v, 'who'))} is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))}`) : undefined,
-    reverse_has_opinion: (v, ctx) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))}'s opinion of us is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))}`) : undefined,
-    has_opinion_modifier: (v, ctx) => Array.isArray(v) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} the opinion modifier ${Y(locName(PDX.get(v, 'modifier')))} towards ${country(PDX.get(v, 'who'))}`) : undefined,
-    estate_loyalty: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} loyalty is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'loyalty')))}`) : undefined,
-    estate_influence: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} influence is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'influence')))}`) : undefined,
-    estate_territory: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} land share is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'territory')))}%`) : undefined,
-    trade_share: (v, ctx) => Array.isArray(v) ? li(`${country(PDX.get(v, 'country'))} has ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'share')))}% of the trade power here`) : undefined,
-    has_global_modifier_value: (v, ctx) => {
-      if (!Array.isArray(v)) {
+    has_government_power: (value, ctx) => Array.isArray(value) && PDX.get(value, 'power_type') && isNum(PDX.get(value, 'value'))
+      ? li(`Has ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))} ${yellow(locName(PDX.get(value, 'power_type')))}`) : undefined,
+    num_of_owned_provinces_with: (value, ctx) => countWith('owned provinces', value, ctx),
+    num_of_provinces_owned_or_owned_by_non_sovereign_subjects_with: (value, ctx) => countWith('provinces owned by us or our non-tributary subjects', value, ctx),
+    num_of_provinces_owned_or_owned_by_subjects_with: (value, ctx) => countWith('provinces owned by us or our subjects', value, ctx),
+    num_of_states_owned_or_owned_by_non_sovereign_subjects_with: (value, ctx) => countWith('states owned by us or our non-tributary subjects', value, ctx),
+    development_in_provinces: (value, ctx) => countWith('development across provinces', value, ctx),
+    has_opinion: (value, ctx) => Array.isArray(value) ? li(`${isRoot(PDX.get(value, 'who')) ? 'Their opinion' : 'Opinion'} of ${country(PDX.get(value, 'who'))} is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))}`) : undefined,
+    reverse_has_opinion: (value, ctx) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))}'s opinion of us is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))}`) : undefined,
+    has_opinion_modifier: (value, ctx) => Array.isArray(value) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} the opinion modifier ${yellow(locName(PDX.get(value, 'modifier')))} towards ${country(PDX.get(value, 'who'))}`) : undefined,
+    estate_loyalty: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} loyalty is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'loyalty')))}`) : undefined,
+    estate_influence: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} influence is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'influence')))}`) : undefined,
+    estate_territory: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} land share is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'territory')))}%`) : undefined,
+    trade_share: (value, ctx) => Array.isArray(value) ? li(`${country(PDX.get(value, 'country'))} has ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'share')))}% of the trade power here`) : undefined,
+    has_global_modifier_value: (value, ctx) => {
+      if (!Array.isArray(value)) {
         return undefined;
       }
-      const which = PDX.get(v, 'which'), raw = PDX.get(v, 'value');
+      const which = PDX.get(value, 'which'), raw = PDX.get(value, 'value');
       if (!isNum(raw)) {
-        return li(`${modifierName(which)} is ${cmp('=', ctx.neg)} ${Y(esc(raw))}`);
+        return li(`${modifierName(which)} is ${cmp('=', ctx.neg)} ${yellow(escape(raw))}`);
       }
       // shown like a modifier: 0.4 -> +40%
       const pct = isPercentModifier(String(which), raw);
@@ -1628,86 +1628,86 @@ export const Describe = (() => {
       const bad = BAD_WHEN_POSITIVE.test(String(which)) && !GOOD_EXCEPT.test(String(which));
       return li(`Has ${cmp('=', ctx.neg)} ${signed(shown, bad, pct ? '%' : '')} ${modifierName(which)}`);
     },
-    check_variable: (v, ctx) => { const [w, x] = varPair(v); return li(`Variable ${code(w)} is ${cmp("=", ctx.neg)} ${Y(esc(x))}`); },
-    is_variable_equal: (v, ctx) => Array.isArray(v) ? li(`Variable ${code(PDX.get(v, 'which'))} ${ctx.neg ? 'is NOT' : 'equals'} ${Y(esc(PDX.get(v, 'value')))}`) : undefined,
-    variable_arithmetic_trigger: (v, ctx) => li(`${ctx.neg ? 'NOT: ' : ''}Variable calculation check`, ctx.opts.showHidden ? ul(block(v, sub(ctx, { neg: false })), 'hidden') : ''),
-    province_has_center_of_trade_of_level: (v, ctx) => li(`Has a center of trade of level ${cmp('=', ctx.neg)} ${Y(esc(v))}`),
+    check_variable: (value, ctx) => { const [varName, varValue] = varPair(value); return li(`Variable ${code(varName)} is ${cmp("=", ctx.neg)} ${yellow(escape(varValue))}`); },
+    is_variable_equal: (value, ctx) => Array.isArray(value) ? li(`Variable ${code(PDX.get(value, 'which'))} ${ctx.neg ? 'is NOT' : 'equals'} ${yellow(escape(PDX.get(value, 'value')))}`) : undefined,
+    variable_arithmetic_trigger: (value, ctx) => li(`${ctx.neg ? 'NOT: ' : ''}Variable calculation check`, ctx.opts.showHidden ? ul(block(value, sub(ctx, { neg: false })), 'hidden') : ''),
+    province_has_center_of_trade_of_level: (value, ctx) => li(`Has a center of trade of level ${cmp('=', ctx.neg)} ${yellow(escape(value))}`),
     // the scope country holds a spy network of `value` built by `who`
-    has_spy_network_from: (v, ctx) => Array.isArray(v) ? li(`Has a spy network of ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))} from ${country(PDX.get(v, 'who'))}`) : undefined,
-    has_spy_network_in: (v, ctx) => Array.isArray(v) ? li(`Our spy network in ${country(PDX.get(v, 'who'))} is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))}`) : undefined,
-    employed_advisor: (v, ctx) => {
-      if (!Array.isArray(v)) {
+    has_spy_network_from: (value, ctx) => Array.isArray(value) ? li(`Has a spy network of ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))} from ${country(PDX.get(value, 'who'))}`) : undefined,
+    has_spy_network_in: (value, ctx) => Array.isArray(value) ? li(`Our spy network in ${country(PDX.get(value, 'who'))} is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))}`) : undefined,
+    employed_advisor: (value, ctx) => {
+      if (!Array.isArray(value)) {
         return undefined;
       }
-      const type = PDX.get(v, 'type'), cat = PDX.get(v, 'category'), skill = PDX.get(v, 'skill');
-      const culture = PDX.get(v, 'culture'), religion = PDX.get(v, 'religion'), group = PDX.get(v, 'culture_group');
+      const type = PDX.get(value, 'type'), cat = PDX.get(value, 'category'), skill = PDX.get(value, 'skill');
+      const culture = PDX.get(value, 'culture'), religion = PDX.get(value, 'religion'), group = PDX.get(value, 'culture_group');
       const CAT: Record<string, string> = { adm: 'administrative', dip: 'diplomatic', mil: 'military' };
       const words = [];
       if (skill) {
-        words.push(`level ${Y(esc(skill))}`);
+        words.push(`level ${yellow(escape(skill))}`);
       }
-      for (const x of [culture, group, religion]) {
-        if (x) {
-          words.push(Y(isRoot(x) ? 'our' : locName(x)));
+      for (const item of [culture, group, religion]) {
+        if (item) {
+          words.push(yellow(isRoot(item) ? 'our' : locName(item)));
         }
       }
       if (type) {
-        words.push(Y(locName(type)));
+        words.push(yellow(locName(type)));
       }
       else {
-        words.push((cat ? (CAT[String(cat)] || esc(cat)) + ' ' : '') + 'advisor');
+        words.push((cat ? (CAT[String(cat)] || escape(cat)) + ' ' : '') + 'advisor');
       }
       const phrase = words.join(' ');
       return li(`${ctx.neg ? 'Does NOT employ' : 'Employs'} ${an(phrase)} ${phrase}`);
     },
-    has_adm_advisor: (v, ctx) => li(`${ctx.neg ? 'Does NOT have' : 'Has'} an administrative advisor`),
-    has_dip_advisor: (v, ctx) => li(`${ctx.neg ? 'Does NOT have' : 'Has'} a diplomatic advisor`),
-    has_mil_advisor: (v, ctx) => li(`${ctx.neg ? 'Does NOT have' : 'Has'} a military advisor`),
-    government_rank: (v, ctx) => li(`Government rank is ${cmp('=', ctx.neg)} ${Y(v === '1' ? 'Duchy' : v === '2' ? 'Kingdom' : v === '3' ? 'Empire' : esc(v))}`),
-    has_casus_belli: (v, ctx) => Array.isArray(v) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} a ${Y(locName(PDX.get(v, 'type')))} casus belli against ${country(PDX.get(v, 'target'))}`) : undefined,
-    has_trade_company_investment_in_area: (v, ctx) => Array.isArray(v) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} the ${Y(locName(PDX.get(v, 'investment')))} investment here`) : undefined,
-    is_subject_of_type_with_overlord: (v, ctx) => Array.isArray(v) ? li(`Is ${an(locName(PDX.get(v, 'type')))} ${Y(locName(PDX.get(v, 'type')))} of ${country(PDX.get(v, 'who'))}`) : undefined,
-    has_privateer_share_in_trade_node: (v, ctx) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} has a privateering share of ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'share')))}%`) : undefined,
-    num_of_units_in_province: (v, ctx) => {
-      if (!Array.isArray(v)) {
+    has_adm_advisor: (value, ctx) => li(`${ctx.neg ? 'Does NOT have' : 'Has'} an administrative advisor`),
+    has_dip_advisor: (value, ctx) => li(`${ctx.neg ? 'Does NOT have' : 'Has'} a diplomatic advisor`),
+    has_mil_advisor: (value, ctx) => li(`${ctx.neg ? 'Does NOT have' : 'Has'} a military advisor`),
+    government_rank: (value, ctx) => li(`Government rank is ${cmp('=', ctx.neg)} ${yellow(value === '1' ? 'Duchy' : value === '2' ? 'Kingdom' : value === '3' ? 'Empire' : escape(value))}`),
+    has_casus_belli: (value, ctx) => Array.isArray(value) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} a ${yellow(locName(PDX.get(value, 'type')))} casus belli against ${country(PDX.get(value, 'target'))}`) : undefined,
+    has_trade_company_investment_in_area: (value, ctx) => Array.isArray(value) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} the ${yellow(locName(PDX.get(value, 'investment')))} investment here`) : undefined,
+    is_subject_of_type_with_overlord: (value, ctx) => Array.isArray(value) ? li(`Is ${an(locName(PDX.get(value, 'type')))} ${yellow(locName(PDX.get(value, 'type')))} of ${country(PDX.get(value, 'who'))}`) : undefined,
+    has_privateer_share_in_trade_node: (value, ctx) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))} has a privateering share of ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'share')))}%`) : undefined,
+    num_of_units_in_province: (value, ctx) => {
+      if (!Array.isArray(value)) {
         return undefined;
       }
-      const who = PDX.get(v, 'who') || 'ROOT', type = PDX.get(v, 'type');
+      const who = PDX.get(value, 'who') || 'ROOT', type = PDX.get(value, 'type');
       // province scope: the province stays the subject
-      const amt = `${ctx.neg ? 'fewer than' : 'at least'} ${Y(fmtNum(PDX.get(v, 'amount') || 1))}`, kind = `${type ? locName(type) + ' ' : ''}regiments`;
+      const amt = `${ctx.neg ? 'fewer than' : 'at least'} ${yellow(fmtNum(PDX.get(value, 'amount') || 1))}`, kind = `${type ? locName(type) + ' ' : ''}regiments`;
       return li(isRoot(who) ? `Has ${amt} of our ${kind} present` : `Has ${amt} ${kind} of ${country(who)} present`);
     },
-    infantry_in_province: (v, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(v))} infantry here`),
-    cavalry_in_province: (v, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(v))} cavalry here`),
-    artillery_in_province: (v, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(v))} artillery here`),
-    heavy_ships_in_province: (v, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(v))} heavy ships here`),
-    light_ships_in_province: (v, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(v))} light ships here`),
-    galleys_in_province: (v, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(v))} galleys here`),
-    transports_in_province: (v, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(v))} transports here`),
-    trading_policy_in_node: (v, ctx) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} has the trading policy ${Y(locName(PDX.get(v, 'policy')))} in ${Y(locName(PDX.get(v, 'node')))}`) : undefined,
-    war_score_against: (v, ctx) => Array.isArray(v) ? li(`War score against ${country(PDX.get(v, 'who'))} is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))}`) : undefined,
-    trust: (v, ctx) => Array.isArray(v) ? li(`Trust with ${country(PDX.get(v, 'who'))} is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))}`) : undefined,
-    has_great_project: (v, ctx) => Array.isArray(v) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} the monument ${Y(locName(PDX.get(v, 'type')))}${PDX.get(v, 'tier') ? ` at tier ${Y(esc(PDX.get(v, 'tier')))} or higher` : ''}`) : undefined,
-    trading_part: (v, ctx) => Array.isArray(v) ? li(`Controls ${cmp('=', ctx.neg)} ${Y(fmtNum(parseFloat(String(PDX.get(v, 'value'))) * 100) + '%')} of the world's ${Y(locName(PDX.get(v, 'trade_goods')))} trade`) : undefined,
-    has_completed_mission: (v, ctx) => li(`${ctx.neg ? 'Has NOT completed' : 'Has completed'} the mission ${Y(missionTitle(String(v)))}`),
-    had_country_flag: (v, ctx) => Array.isArray(v) ? li(`Has had flag ${code(PDX.get(v, 'flag'))} for ${ctx.neg ? 'less than' : 'at least'} ${days(PDX.get(v, 'days'))}`) : undefined,
-    had_province_flag: (v, ctx) => Array.isArray(v) ? li(`Has had province flag ${code(PDX.get(v, 'flag'))} for ${ctx.neg ? 'less than' : 'at least'} ${days(PDX.get(v, 'days'))}`) : undefined,
-    had_global_flag: (v, ctx) => Array.isArray(v) ? li(`Global flag ${code(PDX.get(v, 'flag'))} has been set for ${ctx.neg ? 'less than' : 'at least'} ${days(PDX.get(v, 'days'))}`) : undefined,
+    infantry_in_province: (value, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(value))} infantry here`),
+    cavalry_in_province: (value, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(value))} cavalry here`),
+    artillery_in_province: (value, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(value))} artillery here`),
+    heavy_ships_in_province: (value, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(value))} heavy ships here`),
+    light_ships_in_province: (value, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(value))} light ships here`),
+    galleys_in_province: (value, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(value))} galleys here`),
+    transports_in_province: (value, ctx) => li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(value))} transports here`),
+    trading_policy_in_node: (value, ctx) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))} has the trading policy ${yellow(locName(PDX.get(value, 'policy')))} in ${yellow(locName(PDX.get(value, 'node')))}`) : undefined,
+    war_score_against: (value, ctx) => Array.isArray(value) ? li(`War score against ${country(PDX.get(value, 'who'))} is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))}`) : undefined,
+    trust: (value, ctx) => Array.isArray(value) ? li(`Trust with ${country(PDX.get(value, 'who'))} is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))}`) : undefined,
+    has_great_project: (value, ctx) => Array.isArray(value) ? li(`${ctx.neg ? 'Does NOT have' : 'Has'} the monument ${yellow(locName(PDX.get(value, 'type')))}${PDX.get(value, 'tier') ? ` at tier ${yellow(escape(PDX.get(value, 'tier')))} or higher` : ''}`) : undefined,
+    trading_part: (value, ctx) => Array.isArray(value) ? li(`Controls ${cmp('=', ctx.neg)} ${yellow(fmtNum(parseFloat(String(PDX.get(value, 'value'))) * 100) + '%')} of the world's ${yellow(locName(PDX.get(value, 'trade_goods')))} trade`) : undefined,
+    has_completed_mission: (value, ctx) => li(`${ctx.neg ? 'Has NOT completed' : 'Has completed'} the mission ${yellow(missionTitle(String(value)))}`),
+    had_country_flag: (value, ctx) => Array.isArray(value) ? li(`Has had flag ${code(PDX.get(value, 'flag'))} for ${ctx.neg ? 'less than' : 'at least'} ${days(PDX.get(value, 'days'))}`) : undefined,
+    had_province_flag: (value, ctx) => Array.isArray(value) ? li(`Has had province flag ${code(PDX.get(value, 'flag'))} for ${ctx.neg ? 'less than' : 'at least'} ${days(PDX.get(value, 'days'))}`) : undefined,
+    had_global_flag: (value, ctx) => Array.isArray(value) ? li(`Global flag ${code(PDX.get(value, 'flag'))} has been set for ${ctx.neg ? 'less than' : 'at least'} ${days(PDX.get(value, 'days'))}`) : undefined,
     num_of_times_expanded_infrastructure: undefined,
     culture_is_human: null,
     total_number_of_cardinals: null,
-    rank: (v, ctx) => li(`Government rank is ${cmp('=', ctx.neg)} ${Y(esc(v))}`),
-    has_estate_influence_modifier: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} ${ctx.neg ? 'does NOT have' : 'has'} the influence modifier ${Y(locName(PDX.get(v, 'modifier')))}`) : undefined,
-    has_estate_loyalty_modifier: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} ${ctx.neg ? 'does NOT have' : 'has'} the loyalty modifier ${Y(locName(PDX.get(v, 'modifier')))}`) : undefined,
+    rank: (value, ctx) => li(`Government rank is ${cmp('=', ctx.neg)} ${yellow(escape(value))}`),
+    has_estate_influence_modifier: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} ${ctx.neg ? 'does NOT have' : 'has'} the influence modifier ${yellow(locName(PDX.get(value, 'modifier')))}`) : undefined,
+    has_estate_loyalty_modifier: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} ${ctx.neg ? 'does NOT have' : 'has'} the loyalty modifier ${yellow(locName(PDX.get(value, 'modifier')))}`) : undefined,
     max_years_since: null,
-    production_leader: (v, ctx) => Array.isArray(v) ? li(`${ctx.neg ? 'Is NOT' : 'Is'} the largest producer of ${Y(locName(PDX.get(v, 'trade_goods')))}`) : undefined,
-    trade_goods_produced_amount: (v, ctx) => Array.isArray(v) ? li(`Produces ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'amount')))} ${Y(locName(PDX.get(v, 'trade_goods')))}`) : undefined,
-    is_in_war: (v, ctx) => {
-      if (!Array.isArray(v)) {
+    production_leader: (value, ctx) => Array.isArray(value) ? li(`${ctx.neg ? 'Is NOT' : 'Is'} the largest producer of ${yellow(locName(PDX.get(value, 'trade_goods')))}`) : undefined,
+    trade_goods_produced_amount: (value, ctx) => Array.isArray(value) ? li(`Produces ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'amount')))} ${yellow(locName(PDX.get(value, 'trade_goods')))}`) : undefined,
+    is_in_war: (value, ctx) => {
+      if (!Array.isArray(value)) {
         return undefined;
       }
-      const all = (key: string) => v.filter(x => x.k === key && !Array.isArray(x.v)).map(x => country(x.v));
-      const list = (a: string[]) => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+      const all = (key: string) => value.filter(child => child.key === key && !Array.isArray(child.value)).map(child => country(child.value));
+      const list = (names: string[]) => names.length <= 1 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
       const parts = [];
       const al = all('attacker_leader'), dl = all('defender_leader');
       if (al.length) {
@@ -1727,62 +1727,62 @@ export const Describe = (() => {
         parts.push(`${list(par)} taking part`);
       }
       for (const key of ['casus_belli', 'war_goal']) {
-        const x = PDX.get(v, key);
-        if (x) {
-          parts.push(`${key === 'war_goal' ? 'war goal' : 'casus belli'} ${Y(locName(x))}`);
+        const found = PDX.get(value, key);
+        if (found) {
+          parts.push(`${key === 'war_goal' ? 'war goal' : 'casus belli'} ${yellow(locName(found))}`);
         }
       }
       const known = /^(attacker_leader|defender_leader|attackers|defenders|participants|casus_belli|war_goal)$/;
-      const rest = v.filter(x => !known.test(x.k));
+      const rest = value.filter(child => !known.test(child.key));
       // common mission shape: we lead the attack, others named as participants
-      const rootLeads = v.filter(x => x.k === 'attacker_leader').every(x => isRoot(x.v)) && al.length === 1;
+      const rootLeads = value.filter(child => child.key === 'attacker_leader').every(child => isRoot(child.value)) && al.length === 1;
       if (rootLeads && !dl.length && !att.length && !def.length && !ctx.neg) {
         const extra = parts.filter(p2 => /casus belli|war goal/.test(p2));
         return li(`We are the war leader in an offensive war${par.length ? ' involving ' + list(par) : ''}${extra.length ? ' (' + extra.join(', ') + ')' : ''}`, rest.length ? ul(block(rest, sub(ctx, { neg: false }))) : '');
       }
       return li(`${ctx.neg ? 'Is NOT' : 'Is'} in a war${parts.length ? ' with ' + parts.join(', ') : ''}`, rest.length ? ul(block(rest, sub(ctx, { neg: false }))) : '');
     },
-    owes_favors: (v, ctx) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} owes us ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'value')))} favors`) : undefined,
+    owes_favors: (value, ctx) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))} owes us ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))} favors`) : undefined,
     has_global_flag: undefined,
-    faction_influence: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'faction')))} influence is ${cmp('=', ctx.neg)} ${Y(fmtNum(PDX.get(v, 'influence')))}`) : undefined,
+    faction_influence: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'faction')))} influence is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'influence')))}`) : undefined,
     num_of_buildings_in_province: undefined,
     at_least_magic_project_level: undefined,
-    always: (v, ctx) => li(((v === 'yes') !== !!ctx.neg) ? 'Always true' : 'Never true (impossible)', '', ((v === 'yes') !== !!ctx.neg) ? '' : 'negated'),
-    exists: (v, ctx) => v === 'yes' || v === 'no' ? li(((v === 'yes') !== !!ctx.neg) ? 'Exists' : 'Does NOT exist') : li(`${country(v)} ${ctx.neg ? 'does NOT exist' : 'exists'}`),
+    always: (value, ctx) => li(((value === 'yes') !== !!ctx.neg) ? 'Always true' : 'Never true (impossible)', '', ((value === 'yes') !== !!ctx.neg) ? '' : 'negated'),
+    exists: (value, ctx) => value === 'yes' || value === 'no' ? li(((value === 'yes') !== !!ctx.neg) ? 'Exists' : 'Does NOT exist') : li(`${country(value)} ${ctx.neg ? 'does NOT exist' : 'exists'}`),
     mission_completed: undefined,
     total_development: undefined,
   });
 
-  function countWith(what: string, v: Value, ctx: Ctx) {
-    if (!Array.isArray(v)) {
+  function countWith(what: string, value: Value, ctx: Ctx) {
+    if (!Array.isArray(value)) {
       return undefined;
     }
-    const val = PDX.get(v, 'value') || PDX.get(v, 'amount') || '1';
-    const rest = v.filter(x => x.k !== 'value' && x.k !== 'amount');
-    return li(`${ctx.neg ? 'Fewer than' : 'At least'} ${Y(esc(val))} ${what} with:`, ul(block(rest, sub(ctx, { neg: false, scope: 'province', here: undefined })), 'cond'));
+    const val = PDX.get(value, 'value') || PDX.get(value, 'amount') || '1';
+    const rest = value.filter(child => child.key !== 'value' && child.key !== 'amount');
+    return li(`${ctx.neg ? 'Fewer than' : 'At least'} ${yellow(escape(val))} ${what} with:`, ul(block(rest, sub(ctx, { neg: false, scope: 'province', here: undefined })), 'cond'));
   }
 
   function modEffect(kind: string): Special {
-    return (v, ctx) => {
-      if (!Array.isArray(v)) {
-        return li(`Gain the ${kind} modifier ${Y(locName(v))}`, modifierBlock(v, ctx));
+    return (value, ctx) => {
+      if (!Array.isArray(value)) {
+        return li(`Gain the ${kind} modifier ${yellow(locName(value))}`, modifierBlock(value, ctx));
       }
-      const name = PDX.get(v, 'name');
-      const hidden = PDX.get(v, 'hidden') === 'yes';
-      const desc = PDX.get(v, 'desc');
-      const forTxt = forDuration(v);
+      const name = PDX.get(value, 'name');
+      const hidden = PDX.get(value, 'hidden') === 'yes';
+      const desc = PDX.get(value, 'desc');
+      const forTxt = forDuration(value);
       const extra = desc && Loc.raw(desc) ? `<div class="moddesc">${Loc.format(Loc.raw(desc))}</div>` : '';
       if (hidden && !ctx.opts.showHidden) {
         return null;
       }
-      return li(`Gain the ${kind} modifier ${Y(locName(name))}${forTxt}:`, modifierBlock(name, ctx) + extra, hidden ? 'hidden' : '');
+      return li(`Gain the ${kind} modifier ${yellow(locName(name))}${forTxt}:`, modifierBlock(name, ctx) + extra, hidden ? 'hidden' : '');
     };
   }
 
   function eventName(id: unknown) {
     const ev = Data.events.get(String(id));
     if (ev && Loc.raw(ev.title) !== undefined) {
-      return Y(Loc.format(Loc.raw(ev.title)));
+      return yellow(Loc.format(Loc.raw(ev.title)));
     }
     return code(id);
   }
@@ -1792,99 +1792,99 @@ export const Describe = (() => {
     add_province_modifier: modEffect('province'),
     add_permanent_province_modifier: modEffect('permanent province'),
     add_ruler_modifier: modEffect('ruler'),
-    add_trade_modifier: (v, ctx) => Array.isArray(v) ? li(`${subj(PDX.get(v, 'who'), 'gains', 'gain')} ${Y(fmtNum(PDX.get(v, 'power')))} trade power (${Y(locName(PDX.get(v, 'key')))})${forDuration(v)}`) : undefined,
+    add_trade_modifier: (value, ctx) => Array.isArray(value) ? li(`${subj(PDX.get(value, 'who'), 'gains', 'gain')} ${yellow(fmtNum(PDX.get(value, 'power')))} trade power (${yellow(locName(PDX.get(value, 'key')))})${forDuration(value)}`) : undefined,
     add_disaster_modifier: modEffect('disaster'),
-    country_event: (v, ctx) => eventEffect(v, ctx, 'country'),
-    province_event: (v, ctx) => eventEffect(v, ctx, 'province'),
-    country_event_with_insight: (v, ctx) => eventEffect(v, ctx, 'country'),
-    define_advisor: (v, ctx) => {
-      if (!Array.isArray(v)) {
+    country_event: (value, ctx) => eventEffect(value, ctx, 'country'),
+    province_event: (value, ctx) => eventEffect(value, ctx, 'province'),
+    country_event_with_insight: (value, ctx) => eventEffect(value, ctx, 'country'),
+    define_advisor: (value, ctx) => {
+      if (!Array.isArray(value)) {
         return undefined;
       }
-      const type = PDX.get(v, 'type'), skill = PDX.get(v, 'skill'), cm = PDX.get(v, 'cost_multiplier'), disc = PDX.get(v, 'discount'), name = PDX.get(v, 'name');
+      const type = PDX.get(value, 'type'), skill = PDX.get(value, 'skill'), cm = PDX.get(value, 'cost_multiplier'), disc = PDX.get(value, 'discount'), name = PDX.get(value, 'name');
       // like the game: "The <culture> <religion> <Type>, <Name>, joins your court. (Skill 3, <bonus>) This advisor is 75% cheaper ..."
-      const fixed = (x: unknown) => x != null && Loc.raw(String(x)) !== undefined && !isRoot(String(x)) && !SCOPES[String(x)] ? Y(locName(x)) + ' ' : '';
-      const who = fixed(PDX.get(v, 'culture')) + fixed(PDX.get(v, 'religion')) + Y(locName(type));
-      let s = name ? `The ${who}, ${Y(esc(name))}, joins our court` : `${/^[AEIOU]/i.test(who.replace(/<[^>]*>/g, '')) ? 'An' : 'A'} ${who} joins our court`;
+      const fixed = (candidate: unknown) => candidate != null && Loc.raw(String(candidate)) !== undefined && !isRoot(String(candidate)) && !SCOPES[String(candidate)] ? yellow(locName(candidate)) + ' ' : '';
+      const who = fixed(PDX.get(value, 'culture')) + fixed(PDX.get(value, 'religion')) + yellow(locName(type));
+      let html = name ? `The ${who}, ${yellow(escape(name))}, joins our court` : `${/^[AEIOU]/i.test(who.replace(/<[^>]*>/g, '')) ? 'An' : 'A'} ${who} joins our court`;
       const def = Data.advisorTypes.get(String(type));
-      const info = [...(skill ? [`Skill ${Y(skill)}`] : []), ...(def ? modifierLines(def) : [])];
+      const info = [...(skill ? [`Skill ${yellow(skill)}`] : []), ...(def ? modifierLines(def) : [])];
       if (info.length) {
-        s += ` (${info.join(', ')})`;
+        html += ` (${info.join(', ')})`;
       }
       const cheaper = cm && parseFloat(String(cm)) < 1 ? Math.round((1 - parseFloat(String(cm))) * 100) : disc === 'yes' ? 50 : 0;
       if (cheaper) {
-        s += ` and is ${G(cheaper + '%')} cheaper to employ`;
+        html += ` and is ${green(cheaper + '%')} cheaper to employ`;
       }
-      return li(s);
+      return li(html);
     },
-    define_general: (v, ctx) => leader(v, 'general'),
-    define_admiral: (v, ctx) => leader(v, 'admiral'),
-    define_conquistador: (v, ctx) => leader(v, 'conquistador'),
-    define_explorer: (v, ctx) => leader(v, 'explorer'),
-    create_general: (v, ctx) => leader(v, 'general'),
-    create_admiral: (v, ctx) => leader(v, 'admiral'),
-    create_conquistador: (v, ctx) => leader(v, 'conquistador'),
-    create_explorer: (v, ctx) => leader(v, 'explorer'),
-    define_ruler: (v) => li('A new ruler takes the throne' + leaderStats(v)),
-    define_heir: (v) => li('A new heir is born' + leaderStats(v)),
-    define_consort: (v) => li('Gain a new consort' + leaderStats(v)),
-    add_opinion: (v) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} gains the opinion modifier ${Y(locName(PDX.get(v, 'modifier')))} towards us`) : undefined,
-    reverse_remove_opinion: (v) => Array.isArray(v) ? li(`We lose the opinion modifier ${Y(locName(PDX.get(v, 'modifier')))} towards ${country(PDX.get(v, 'who'))}`) : undefined,
-    remove_church_aspect: v => li(`Lose the church aspect ${Y(locName(v))}`),
-    add_church_aspect: v => li(`Gain the church aspect ${Y(locName(v))}`),
+    define_general: (value, ctx) => leader(value, 'general'),
+    define_admiral: (value, ctx) => leader(value, 'admiral'),
+    define_conquistador: (value, ctx) => leader(value, 'conquistador'),
+    define_explorer: (value, ctx) => leader(value, 'explorer'),
+    create_general: (value, ctx) => leader(value, 'general'),
+    create_admiral: (value, ctx) => leader(value, 'admiral'),
+    create_conquistador: (value, ctx) => leader(value, 'conquistador'),
+    create_explorer: (value, ctx) => leader(value, 'explorer'),
+    define_ruler: (value) => li('A new ruler takes the throne' + leaderStats(value)),
+    define_heir: (value) => li('A new heir is born' + leaderStats(value)),
+    define_consort: (value) => li('Gain a new consort' + leaderStats(value)),
+    add_opinion: (value) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))} gains the opinion modifier ${yellow(locName(PDX.get(value, 'modifier')))} towards us`) : undefined,
+    reverse_remove_opinion: (value) => Array.isArray(value) ? li(`We lose the opinion modifier ${yellow(locName(PDX.get(value, 'modifier')))} towards ${country(PDX.get(value, 'who'))}`) : undefined,
+    remove_church_aspect: value => li(`Lose the church aspect ${yellow(locName(value))}`),
+    add_church_aspect: value => li(`Gain the church aspect ${yellow(locName(value))}`),
     show_ambient_object: () => null,
     hide_ambient_object: () => null,
     play_sound: () => null,
-    reverse_add_opinion: (v) => Array.isArray(v) ? li(`We gain the opinion modifier ${Y(locName(PDX.get(v, 'modifier')))} towards ${country(PDX.get(v, 'who'))}`) : undefined,
-    remove_opinion: (v) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} loses the opinion modifier ${Y(locName(PDX.get(v, 'modifier')))}`) : undefined,
-    add_trust: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'value'))} trust with ${country(PDX.get(v, 'who'))}${PDX.get(v, 'mutual') === 'yes' ? ' (mutual)' : ''}`) : undefined,
-    add_favors: (v) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} owes us ${signed(PDX.get(v, 'amount'))} favors`) : undefined,
-    add_casus_belli: (v) => Array.isArray(v) ? li(`Gain a ${Y(locName(PDX.get(v, 'type')))} casus belli against ${country(PDX.get(v, 'target'))}${forDuration(v)}`) : undefined,
+    reverse_add_opinion: (value) => Array.isArray(value) ? li(`We gain the opinion modifier ${yellow(locName(PDX.get(value, 'modifier')))} towards ${country(PDX.get(value, 'who'))}`) : undefined,
+    remove_opinion: (value) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))} loses the opinion modifier ${yellow(locName(PDX.get(value, 'modifier')))}`) : undefined,
+    add_trust: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'value'))} trust with ${country(PDX.get(value, 'who'))}${PDX.get(value, 'mutual') === 'yes' ? ' (mutual)' : ''}`) : undefined,
+    add_favors: (value) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))} owes us ${signed(PDX.get(value, 'amount'))} favors`) : undefined,
+    add_casus_belli: (value) => Array.isArray(value) ? li(`Gain a ${yellow(locName(PDX.get(value, 'type')))} casus belli against ${country(PDX.get(value, 'target'))}${forDuration(value)}`) : undefined,
     // the target gains a CB against the scope's country: that's us at the top, "this country" when ROOT gets it inside another scope
-    reverse_add_casus_belli: (v) => Array.isArray(v) ? li(`${subj(PDX.get(v, 'target'), 'gains', 'gain')} a ${Y(locName(PDX.get(v, 'type')))} casus belli against ${isRoot(PDX.get(v, 'target')) ? 'this country' : 'us'}${forDuration(v)}`) : undefined,
-    add_estate_loyalty: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'loyalty'))} ${Y(locName(PDX.get(v, 'estate')))} loyalty`) : undefined,
-    add_estate_influence_modifier: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} gets ${signed(PDX.get(v, 'influence'))} influence (${Y(locName(PDX.get(v, 'desc')))})${forDuration(v)}`) : undefined,
-    add_estate_loyalty_modifier: (v, ctx) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate')))} gets ${signed(PDX.get(v, 'loyalty'))} loyalty (${Y(locName(PDX.get(v, 'desc')))})${forDuration(v)}`) : undefined,
-    change_estate_land_share: (v) => Array.isArray(v) ? li(`${Y(locName(PDX.get(v, 'estate') || 'all estates'))} land share changes by ${signed(PDX.get(v, 'share'))}%`) : undefined,
-    add_faction_influence: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'influence'))} ${Y(locName(PDX.get(v, 'faction')))} faction influence`) : undefined,
+    reverse_add_casus_belli: (value) => Array.isArray(value) ? li(`${subj(PDX.get(value, 'target'), 'gains', 'gain')} a ${yellow(locName(PDX.get(value, 'type')))} casus belli against ${isRoot(PDX.get(value, 'target')) ? 'this country' : 'us'}${forDuration(value)}`) : undefined,
+    add_estate_loyalty: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'loyalty'))} ${yellow(locName(PDX.get(value, 'estate')))} loyalty`) : undefined,
+    add_estate_influence_modifier: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} gets ${signed(PDX.get(value, 'influence'))} influence (${yellow(locName(PDX.get(value, 'desc')))})${forDuration(value)}`) : undefined,
+    add_estate_loyalty_modifier: (value, ctx) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} gets ${signed(PDX.get(value, 'loyalty'))} loyalty (${yellow(locName(PDX.get(value, 'desc')))})${forDuration(value)}`) : undefined,
+    change_estate_land_share: (value) => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate') || 'all estates'))} land share changes by ${signed(PDX.get(value, 'share'))}%`) : undefined,
+    add_faction_influence: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'influence'))} ${yellow(locName(PDX.get(value, 'faction')))} faction influence`) : undefined,
     // the game: "Enact The Mudaliar System Tier 7 Government Reform. Gives the following effects: Reform Modifiers: ..."
-    add_government_reform: (v) => {
-      if (Array.isArray(v)) {
+    add_government_reform: (value) => {
+      if (Array.isArray(value)) {
         return undefined;
       }
-      const tier = Data.reformTiers.get(String(v)), def = Data.reforms.get(String(v));
+      const tier = Data.reformTiers.get(String(value)), def = Data.reforms.get(String(value));
       const lines = def ? modifierLines(PDX.get(def, 'modifiers')) : [];
-      return li(`Enact ${Y(locName(v))}${tier ? `, a Tier ${Y(tier)} government reform` : ' (government reform)'}${lines.length ? ':' : ''}`,
-        lines.length ? `<div class="then">${Y('Reform Modifiers:')}</div><ul class="mods">` + lines.map(l => `<li>${l}</li>`).join('') + '</ul>' : '');
+      return li(`Enact ${yellow(locName(value))}${tier ? `, a Tier ${yellow(tier)} government reform` : ' (government reform)'}${lines.length ? ':' : ''}`,
+        lines.length ? `<div class="then">${yellow('Reform Modifiers:')}</div><ul class="mods">` + lines.map(line => `<li>${line}</li>`).join('') + '</ul>' : '');
     },
-    add_government_power: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'value'))} ${Y(locName(PDX.get(v, 'power_type')))}`) : undefined,
+    add_government_power: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'value'))} ${yellow(locName(PDX.get(value, 'power_type')))}`) : undefined,
     // the game's ADD_BUILDING_CONSTRUCTION_EFFECT / ADD_CULTURE_CONSTRUCTION_EFFECT: cost and speed are shares of the normal ones
-    add_building_construction: (v) => Array.isArray(v) ? li(`Start construction of ${Y(locName(PDX.get(v, 'building')))}${costAndTime(v)}`) : undefined,
-    add_culture_construction: (v) => Array.isArray(v) ? li(`Start culture conversion${costAndTime(v)}`) : undefined,
-    add_great_project_construction: (v) => li('Start upgrading a monument'),
-    set_variable: (v) => { const [w, x] = varPair(v); return li(`<span class="dim">Set variable ${code(w)} to ${esc(x)}</span>`); },
-    change_variable: (v) => { const [w, x] = varPair(v); return li(`<span class="dim">Increase variable ${code(w)} by ${esc(x)}</span>`); },
-    subtract_variable: (v) => { const [w, x] = varPair(v); return li(`<span class="dim">Decrease variable ${code(w)} by ${esc(x)}</span>`); },
-    multiply_variable: (v) => { const [w, x] = varPair(v); return li(`<span class="dim">Multiply variable ${code(w)} by ${esc(x)}</span>`); },
-    divide_variable: (v) => { const [w, x] = varPair(v); return li(`<span class="dim">Divide variable ${code(w)} by ${esc(x)}</span>`); },
-    export_to_variable: (v, ctx) => ctx.opts.showHidden && Array.isArray(v) ? li(`<span class="dim">Store ${esc(PDX.get(v, 'value'))} in variable ${code(PDX.get(v, 'which') || PDX.get(v, 'variable_name'))}</span>`) : null,
-    kill_units: (v) => Array.isArray(v) ? li(`Lose ${Y(fmtNum(PDX.get(v, 'amount')))} ${locName(PDX.get(v, 'type') || 'units')} regiments of ${country(PDX.get(v, 'who'))}`) : undefined,
-    add_unit_construction: (v) => Array.isArray(v) ? li(`Start recruiting ${Y(fmtNum(PDX.get(v, 'amount')))} ${Y(locName(PDX.get(v, 'type')))}${PDX.get(v, 'cost') === '0' ? ' for free' : ''}`) : undefined,
-    create_subject: (v) => Array.isArray(v) ? li(`${country(PDX.get(v, 'subject'))} becomes our ${Y(locName(PDX.get(v, 'subject_type')))}`) : undefined,
-    unlock_merc_company: (v) => Array.isArray(v) ? li(`Unlock the mercenary company ${Y(locName(PDX.get(v, 'merc_company')))}${PDX.get(v, 'free_merc') === 'yes' ? ' (' + G('free') + ')' : ''}`) : undefined,
-    add_spy_network_in: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'value'))} spy network in ${country(PDX.get(v, 'who'))}`) : undefined,
-    add_spy_network_from: (v) => Array.isArray(v) ? li(`${country(PDX.get(v, 'who'))} gains ${signed(PDX.get(v, 'value'))} spy network in us`) : undefined,
-    spawn_rebels: (v) => Array.isArray(v) ? li(`${R('Rebels rise')}: ${Y(fmtNum(PDX.get(v, 'size') || 1))} regiments of ${Y(locName(PDX.get(v, 'type')))}`) : undefined,
+    add_building_construction: (value) => Array.isArray(value) ? li(`Start construction of ${yellow(locName(PDX.get(value, 'building')))}${costAndTime(value)}`) : undefined,
+    add_culture_construction: (value) => Array.isArray(value) ? li(`Start culture conversion${costAndTime(value)}`) : undefined,
+    add_great_project_construction: (value) => li('Start upgrading a monument'),
+    set_variable: (value) => { const [varName, varValue] = varPair(value); return li(`<span class="dim">Set variable ${code(varName)} to ${escape(varValue)}</span>`); },
+    change_variable: (value) => { const [varName, varValue] = varPair(value); return li(`<span class="dim">Increase variable ${code(varName)} by ${escape(varValue)}</span>`); },
+    subtract_variable: (value) => { const [varName, varValue] = varPair(value); return li(`<span class="dim">Decrease variable ${code(varName)} by ${escape(varValue)}</span>`); },
+    multiply_variable: (value) => { const [varName, varValue] = varPair(value); return li(`<span class="dim">Multiply variable ${code(varName)} by ${escape(varValue)}</span>`); },
+    divide_variable: (value) => { const [varName, varValue] = varPair(value); return li(`<span class="dim">Divide variable ${code(varName)} by ${escape(varValue)}</span>`); },
+    export_to_variable: (value, ctx) => ctx.opts.showHidden && Array.isArray(value) ? li(`<span class="dim">Store ${escape(PDX.get(value, 'value'))} in variable ${code(PDX.get(value, 'which') || PDX.get(value, 'variable_name'))}</span>`) : null,
+    kill_units: (value) => Array.isArray(value) ? li(`Lose ${yellow(fmtNum(PDX.get(value, 'amount')))} ${locName(PDX.get(value, 'type') || 'units')} regiments of ${country(PDX.get(value, 'who'))}`) : undefined,
+    add_unit_construction: (value) => Array.isArray(value) ? li(`Start recruiting ${yellow(fmtNum(PDX.get(value, 'amount')))} ${yellow(locName(PDX.get(value, 'type')))}${PDX.get(value, 'cost') === '0' ? ' for free' : ''}`) : undefined,
+    create_subject: (value) => Array.isArray(value) ? li(`${country(PDX.get(value, 'subject'))} becomes our ${yellow(locName(PDX.get(value, 'subject_type')))}`) : undefined,
+    unlock_merc_company: (value) => Array.isArray(value) ? li(`Unlock the mercenary company ${yellow(locName(PDX.get(value, 'merc_company')))}${PDX.get(value, 'free_merc') === 'yes' ? ' (' + green('free') + ')' : ''}`) : undefined,
+    add_spy_network_in: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'value'))} spy network in ${country(PDX.get(value, 'who'))}`) : undefined,
+    add_spy_network_from: (value) => Array.isArray(value) ? li(`${country(PDX.get(value, 'who'))} gains ${signed(PDX.get(value, 'value'))} spy network in us`) : undefined,
+    spawn_rebels: (value) => Array.isArray(value) ? li(`${red('Rebels rise')}: ${yellow(fmtNum(PDX.get(value, 'size') || 1))} regiments of ${yellow(locName(PDX.get(value, 'type')))}`) : undefined,
     add_accepted_culture: undefined,
     add_mercantilism: undefined,
-    declare_war_with_cb: (v) => Array.isArray(v) ? li(`Declare war on ${country(PDX.get(v, 'who'))} with the ${Y(locName(PDX.get(v, 'casus_belli')))} casus belli`) : undefined,
-    change_price: (v) => Array.isArray(v) ? li(`The price of ${Y(locName(PDX.get(v, 'trade_goods')))} changes by ${signed(PDX.get(v, 'value'), false, '%')}${forDuration(v)}`) : undefined,
-    add_institution_embracement: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'value'), false, '%')} ${Y(locName(PDX.get(v, 'which')))} embracement`) : undefined,
-    add_power_projection: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'amount'))} power projection (${Y(locName(PDX.get(v, 'type')))})`) : undefined,
+    declare_war_with_cb: (value) => Array.isArray(value) ? li(`Declare war on ${country(PDX.get(value, 'who'))} with the ${yellow(locName(PDX.get(value, 'casus_belli')))} casus belli`) : undefined,
+    change_price: (value) => Array.isArray(value) ? li(`The price of ${yellow(locName(PDX.get(value, 'trade_goods')))} changes by ${signed(PDX.get(value, 'value'), false, '%')}${forDuration(value)}`) : undefined,
+    add_institution_embracement: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'value'), false, '%')} ${yellow(locName(PDX.get(value, 'which')))} embracement`) : undefined,
+    add_power_projection: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'amount'))} power projection (${yellow(locName(PDX.get(value, 'type')))})`) : undefined,
     add_core_never: undefined,
-    add_army_tradition_or_mil_power: (v) => Array.isArray(v) ? li(`${signed(PDX.get(v, 'amount'))} army tradition (military power if at the cap)`) : undefined,
-    add_stability_or_adm_power: (v) => li(`${G('+1')} stability (or ${G('+50')} administrative power if at the cap)`),
-    add_legitimacy_or_monarch_power: (v) => li(`Gain legitimacy (or equivalent / monarch power if at the cap)`),
+    add_army_tradition_or_mil_power: (value) => Array.isArray(value) ? li(`${signed(PDX.get(value, 'amount'))} army tradition (military power if at the cap)`) : undefined,
+    add_stability_or_adm_power: (value) => li(`${green('+1')} stability (or ${green('+50')} administrative power if at the cap)`),
+    add_legitimacy_or_monarch_power: (value) => li(`Gain legitimacy (or equivalent / monarch power if at the cap)`),
     change_mana: undefined,
     random_owned_province: undefined,
   });
@@ -1893,74 +1893,74 @@ export const Describe = (() => {
   // keys that exist both natively and as a scripted name should keep native handling
   const NATIVE_OVERRIDE = new Set<string>([]);
 
-  function eventEffect(v: Value, ctx: Ctx, kind: string) {
-    const id = Array.isArray(v) ? PDX.get(v, 'id') : v;
-    const d = Array.isArray(v) ? PDX.get(v, 'days') : null;
-    const rnd = Array.isArray(v) ? PDX.get(v, 'random') : null;
-    let s = `Trigger the ${kind === 'province' ? 'province ' : ''}event ${eventName(id)}`;
-    if (d && d !== '0') {
-      s += ` in ${Y(days(d))}`;
+  function eventEffect(value: Value, ctx: Ctx, kind: string) {
+    const id = Array.isArray(value) ? PDX.get(value, 'id') : value;
+    const delay = Array.isArray(value) ? PDX.get(value, 'days') : null;
+    const rnd = Array.isArray(value) ? PDX.get(value, 'random') : null;
+    let html = `Trigger the ${kind === 'province' ? 'province ' : ''}event ${eventName(id)}`;
+    if (delay && delay !== '0') {
+      html += ` in ${yellow(days(delay))}`;
     }
     if (rnd) {
-      s += ` (plus up to ${days(rnd)})`;
+      html += ` (plus up to ${days(rnd)})`;
     }
-    return li(s + ` <span class="dim">(${esc(id)})</span>`);
+    return li(html + ` <span class="dim">(${escape(id)})</span>`);
   }
 
-  function leaderStats(v: Value) {
-    if (!Array.isArray(v)) {
+  function leaderStats(value: Value) {
+    if (!Array.isArray(value)) {
       return '';
     }
     const parts: string[] = [];
-    for (const k of ['adm', 'dip', 'mil', 'fire', 'shock', 'manuever', 'siege']) {
-      const x = PDX.get(v, k);
-      if (x != null) {
-        parts.push(`${k} ${Y(esc(x))}`);
+    for (const key of ['adm', 'dip', 'mil', 'fire', 'shock', 'manuever', 'siege']) {
+      const found = PDX.get(value, key);
+      if (found != null) {
+        parts.push(`${key} ${yellow(escape(found))}`);
       }
     }
-    const nm = PDX.get(v, 'name');
-    return (nm ? ` named ${Y(esc(nm))}` : '') + (parts.length ? ' (' + parts.join(', ') + ')' : '');
+    const nm = PDX.get(value, 'name');
+    return (nm ? ` named ${yellow(escape(nm))}` : '') + (parts.length ? ' (' + parts.join(', ') + ')' : '');
   }
 
-  function leader(v: Value, what: string) {
+  function leader(value: Value, what: string) {
     const art = /^[aeiou]/.test(what) ? 'an' : 'a';
-    if (!Array.isArray(v)) {
+    if (!Array.isArray(value)) {
       return li(`Gain ${art} ${what}`);
     }
-    const tr = PDX.get(v, 'tradition');
-    return li(`Gain ${art} ${what}${leaderStats(v)}${tr ? ` with ${Y(esc(tr))} tradition` : ''}`);
+    const tr = PDX.get(value, 'tradition');
+    return li(`Gain ${art} ${what}${leaderStats(value)}${tr ? ` with ${yellow(escape(tr))} tradition` : ''}`);
   }
 
-  function fallback(n: PNode, ctx: Ctx) {
-    const k = n.k, v = n.v, op = n.op;
-    const lk = Loc.raw(k);
-    const label = lk && lk.trim() && lk.length < 60 && !/\$/.test(lk) ? Loc.format(lk) : esc(humanize(k));
-    if (Array.isArray(v)) {
+  function fallback(node: PNode, ctx: Ctx) {
+    const key = node.key, value = node.value, op = node.op;
+    const lk = Loc.raw(key);
+    const label = lk && lk.trim() && lk.length < 60 && !/\$/.test(lk) ? Loc.format(lk) : escape(humanize(key));
+    if (Array.isArray(value)) {
       // generic block: key = value pairs inside are shown in place
-      const allSimple = v.every(x => x.op && !Array.isArray(x.v));
-      if (allSimple && v.length && v.length <= 6) {
-        const parts = v.map(x => `${esc(humanize(x.k)).toLowerCase()} ${Y(isTag(x.v) || SCOPE_WORDS[String(x.v)] ? country(x.v) : isNum(x.v) ? fmtNum(x.v) : locName(x.v))}`);
+      const allSimple = value.every(child => child.op && !Array.isArray(child.value));
+      if (allSimple && value.length && value.length <= 6) {
+        const parts = value.map(child => `${escape(humanize(child.key)).toLowerCase()} ${yellow(isTag(child.value) || SCOPE_WORDS[String(child.value)] ? country(child.value) : isNum(child.value) ? fmtNum(child.value) : locName(child.value))}`);
         return li(`${ctx.neg ? 'NOT: ' : ''}${label}: ${parts.join(', ')}`, '', 'unknown');
       }
-      return li(`${ctx.neg ? 'NOT: ' : ''}${label}:`, ul(block(v, sub(ctx, { neg: false }))), 'unknown');
+      return li(`${ctx.neg ? 'NOT: ' : ''}${label}:`, ul(block(value, sub(ctx, { neg: false }))), 'unknown');
     }
     if (ctx.mode === 'trigger') {
-      if (v === 'yes' || v === 'no') {
-        const pos = (v === 'yes') !== !!ctx.neg;
+      if (value === 'yes' || value === 'no') {
+        const pos = (value === 'yes') !== !!ctx.neg;
         return li(pos ? label : 'NOT: ' + label, '', 'unknown');
       }
-      if (isNum(v)) {
-        return li(`${label} is ${cmp(op, ctx.neg)} ${Y(fmtNum(v))}`, '', 'unknown');
+      if (isNum(value)) {
+        return li(`${label} is ${cmp(op, ctx.neg)} ${yellow(fmtNum(value))}`, '', 'unknown');
       }
-      return li(`${ctx.neg ? 'NOT: ' : ''}${label}: ${isTag(v) || SCOPE_WORDS[String(v)] ? country(v) : Y(locName(v))}`, '', 'unknown');
+      return li(`${ctx.neg ? 'NOT: ' : ''}${label}: ${isTag(value) || SCOPE_WORDS[String(value)] ? country(value) : yellow(locName(value))}`, '', 'unknown');
     }
-    if (v === 'yes') {
+    if (value === 'yes') {
       return li(label, '', 'unknown');
     }
-    if (isNum(v)) {
-      return li(`${label}: ${signed(v)}`, '', 'unknown');
+    if (isNum(value)) {
+      return li(`${label}: ${signed(value)}`, '', 'unknown');
     }
-    return li(`${label}: ${isTag(v) || SCOPE_WORDS[String(v)] ? country(v) : Y(locName(v))}`, '', 'unknown');
+    return li(`${label}: ${isTag(value) || SCOPE_WORDS[String(value)] ? country(value) : yellow(locName(value))}`, '', 'unknown');
   }
 
   // ---------- public ----------
@@ -1985,14 +1985,14 @@ export const Describe = (() => {
 })();
 
 // "which = X value = Y" or the short form "X = Y"
-function varPair(v: Value): [string, string] {
-  if (!Array.isArray(v)) {
-    return [String(v), ''];
+function varPair(value: Value): [string, string] {
+  if (!Array.isArray(value)) {
+    return [String(value), ''];
   }
-  const w = PDX.get(v, 'which'), x = PDX.get(v, 'value');
-  if (w !== undefined) {
-    return [String(w), x !== undefined ? String(x) : ''];
+  const which = PDX.get(value, 'which'), amount = PDX.get(value, 'value');
+  if (which !== undefined) {
+    return [String(which), amount !== undefined ? String(amount) : ''];
   }
-  const first = v.find(n => n.op && !Array.isArray(n.v));
-  return first ? [first.k, String(first.v)] : ['?', ''];
+  const first = value.find(node => node.op && !Array.isArray(node.value));
+  return first ? [first.key, String(first.value)] : ['?', ''];
 }

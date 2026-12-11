@@ -2,12 +2,12 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { AppFS } from './lib/fs';
-  import type { Chrome } from './lib/sprites';
+  import type { Chrome } from './lib/img/sprites';
   import type { CountryIndex } from './lib/missions';
   import type { Tip } from './Tooltip.svelte';
   import { Data } from './lib/data';
   import { Describe } from './lib/describe';
-  import { clearSprites, loadChrome } from './lib/sprites';
+  import { clearSprites, loadChrome } from './lib/img/sprites';
   import { buildCountryIndex, seriesFor, defaultOrigin } from './lib/missions';
   import Sidebar from './Sidebar.svelte';
   import TreeView from './TreeView.svelte';
@@ -39,14 +39,14 @@
     if (!country?.origins.length) {
       return null;
     }
-    const p = originPicks[view!];
-    if (p === '') {
+    const picked = originPicks[view!];
+    if (picked === '') {
       return null;
     }
-    return country.origins.includes(p) ? p : defaultOrigin(country);
+    return country.origins.includes(picked) ? picked : defaultOrigin(country);
   });
   const series = $derived(seriesFor(country, origin));
-  const shown = $derived(new Set(series.flatMap(s => s.missions.map(m => m.name))));
+  const shown = $derived(new Set(series.flatMap(entry => entry.missions.map(mission => mission.name))));
   // `countries` is read so a reload picks up the new mission objects
   const selectedMission = $derived.by(() => { void countries; return selected ? Data.missionIndex.get(selected) : null; });
 
@@ -59,7 +59,7 @@
     } else {
       vanillaFS = fs;
     }
-    const p = savedPaths(); p[kind] = path || ''; localStorage.setItem('emv-paths', JSON.stringify(p));
+    const paths = savedPaths(); paths[kind] = path || ''; localStorage.setItem('emv-paths', JSON.stringify(paths));
   }
 
   async function pick(kind: FolderKind) {
@@ -73,9 +73,9 @@
 
   async function restoreFolders() {
     try {
-      const p = savedPaths();
+      const paths = savedPaths();
       for (const kind of ['mod', 'vanilla'] as const) {
-        const path = p[kind];
+        const path = paths[kind];
         if (path && await AppFS.invoke<boolean>('folder_exists', { path }).catch(() => false)) {
           setFolder(kind, path);
         }
@@ -93,8 +93,8 @@
           setFolder('mod', anbennar);
         }
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error(error);
     } finally {
       restoring = false;
     }
@@ -108,7 +108,7 @@
     failed = false;
     clearSprites();
     try {
-      await Data.load(modFS, vanillaFS, t => { status = t; });
+      await Data.load(modFS, vanillaFS, text => { status = text; });
       chrome = await loadChrome();
       const index = buildCountryIndex();
       countries = index;
@@ -120,9 +120,9 @@
       else {
         view = null;
       }
-    } catch (e) {
-      console.error(e);
-      status = 'Error: ' + (e instanceof Error ? e.message : String(e));
+    } catch (error) {
+      console.error(error);
+      status = 'Error: ' + (error instanceof Error ? error.message : String(error));
       failed = true;
     }
     busy = false;
@@ -137,11 +137,11 @@
     }
   }
 
-  function pickOrigin(o: string | null) {
+  function pickOrigin(originTag: string | null) {
     if (!view) {
       return;
     }
-    originPicks[view] = o ?? '';
+    originPicks[view] = originTag ?? '';
     localStorage.setItem('emv-origin', JSON.stringify(originPicks));
     if (selected && !shown.has(selected)) {
       selected = null;
@@ -160,19 +160,19 @@
   // Follow a link to a mission: switch to a country whose tree contains it
   function jumpToMission(name: string) {
     if (!shown.has(name)) {
-      const m = Data.missionIndex.get(name);
-      if (!m) {
+      const mission = Data.missionIndex.get(name);
+      if (!mission) {
         return;
       }
       // stay on this country if one of its origins has the mission, else go to one that has it
-      const tag = view && m.series.tagOrigins.has(view) ? view : m.series.potentialTags.find(t => countries?.has(t));
+      const tag = view && mission.series.tagOrigins.has(view) ? view : mission.series.potentialTags.find(candidate => countries?.has(candidate));
       if (!tag) {
         return;
       }
       if (tag !== view) {
         showCountry(tag);
       }
-      const origins = m.series.tagOrigins.get(tag);
+      const origins = mission.series.tagOrigins.get(tag);
       if (origins && !(origin && origins.has(origin))) {
         pickOrigin([...origins][0]);
       }
@@ -184,31 +184,31 @@
     selected = null;
   }
 
-  function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
+  function onkeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
       if (foldersOpen) {
         foldersOpen = false;
       } else {
         clearSelection();
       }
     }
-    if (e.key === '/' && document.activeElement?.id !== 'search') {
-      e.preventDefault();
+    if (event.key === '/' && document.activeElement?.id !== 'search') {
+      event.preventDefault();
       sidebar?.focus();
     }
   }
 
   // A click outside the folders panel closes it.
-  function onclick(e: MouseEvent) {
-    if (foldersOpen && !foldersEl?.contains(e.target as Node)) {
+  function onclick(event: MouseEvent) {
+    if (foldersOpen && !foldersEl?.contains(event.target as Node)) {
       foldersOpen = false;
     }
   }
 
-  function moveTip(e: MouseEvent) {
+  function moveTip(event: MouseEvent) {
     if (tip) {
-      tip.x = e.clientX;
-      tip.y = e.clientY;
+      tip.x = event.clientX;
+      tip.y = event.clientY;
     }
   }
 
@@ -279,9 +279,9 @@
 <main id="layout">
   <Sidebar bind:this={sidebar} {countries} active={view} onpick={showCountry} />
   <TreeView tag={view} {series} {shown} {selected} {zoom} {chrome}
-    origins={country?.origins ?? []} {origin} hasBase={!!country?.entries.some(e => !e.origins)} onorigin={pickOrigin}
+    origins={country?.origins ?? []} {origin} hasBase={!!country?.entries.some(entry => !entry.origins)} onorigin={pickOrigin}
     onselect={name => select(name)} onclear={clearSelection}
-    ontip={(html, e) => { tip = { html, x: e.clientX, y: e.clientY }; }}
+    ontip={(html, event) => { tip = { html, x: event.clientX, y: event.clientY }; }}
     onmovetip={moveTip}
     onhidetip={() => { tip = null; }} />
   {#if selectedMission}

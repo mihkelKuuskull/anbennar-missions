@@ -9,9 +9,9 @@ use tauri::ipc::Response;
 /// Join a relative path onto root, refusing anything that would escape root.
 fn safe_join(root: &str, rel: &str) -> Result<PathBuf, String> {
     let mut out = PathBuf::from(root);
-    for c in Path::new(rel).components() {
-        match c {
-            Component::Normal(p) => out.push(p),
+    for component in Path::new(rel).components() {
+        match component {
+            Component::Normal(part) => out.push(part),
             Component::CurDir => {}
             _ => return Err(format!("invalid path: {rel}")),
         }
@@ -21,14 +21,14 @@ fn safe_join(root: &str, rel: &str) -> Result<PathBuf, String> {
 
 fn walk(dir: &Path, base: &Path, recursive: bool, out: &mut Vec<String>) {
     let Ok(entries) = fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let Ok(ft) = e.file_type() else { continue };
-        let p = e.path();
+    for entry in entries.flatten() {
+        let Ok(ft) = entry.file_type() else { continue };
+        let path = entry.path();
         if ft.is_dir() {
             if recursive {
-                walk(&p, base, recursive, out);
+                walk(&path, base, recursive, out);
             }
-        } else if let Ok(rel) = p.strip_prefix(base) {
+        } else if let Ok(rel) = path.strip_prefix(base) {
             out.push(rel.to_string_lossy().replace('\\', "/"));
         }
     }
@@ -47,17 +47,17 @@ async fn list_files(root: String, dir: String, recursive: bool) -> Result<Vec<St
 
 #[tauri::command]
 async fn read_file(root: String, path: String) -> Result<Response, String> {
-    let p = safe_join(&root, &path)?;
-    fs::read(&p).map(Response::new).map_err(|e| e.to_string())
+    let full_path = safe_join(&root, &path)?;
+    fs::read(&full_path).map(Response::new).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
 async fn pick_folder(title: String, start: Option<String>) -> Option<String> {
     let mut dlg = rfd::AsyncFileDialog::new().set_title(&title);
-    if let Some(s) = start.filter(|s| Path::new(s).is_dir()) {
-        dlg = dlg.set_directory(s);
+    if let Some(dir) = start.filter(|dir| Path::new(dir).is_dir()) {
+        dlg = dlg.set_directory(dir);
     }
-    dlg.pick_folder().await.map(|h| h.path().to_string_lossy().into_owned())
+    dlg.pick_folder().await.map(|handle| handle.path().to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -72,9 +72,9 @@ fn steam_libraries() -> Vec<PathBuf> {
     {
         use winreg::enums::*;
         use winreg::RegKey;
-        if let Ok(k) = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Steam") {
-            if let Ok(p) = k.get_value::<String, _>("SteamPath") {
-                steam_roots.push(PathBuf::from(p));
+        if let Ok(key) = RegKey::predef(HKEY_CURRENT_USER).open_subkey("Software\\Valve\\Steam") {
+            if let Ok(steam_path) = key.get_value::<String, _>("SteamPath") {
+                steam_roots.push(PathBuf::from(steam_path));
             }
         }
         steam_roots.push(PathBuf::from("C:\\Program Files (x86)\\Steam"));
@@ -88,13 +88,13 @@ fn steam_libraries() -> Vec<PathBuf> {
         }
     }
     let mut libraries = steam_roots.clone();
-    for s in &steam_roots {
-        if let Ok(vdf) = fs::read_to_string(s.join("steamapps").join("libraryfolders.vdf")) {
+    for steam_root in &steam_roots {
+        if let Ok(vdf) = fs::read_to_string(steam_root.join("steamapps").join("libraryfolders.vdf")) {
             for line in vdf.lines() {
-                let t = line.trim();
-                if let Some(rest) = t.strip_prefix("\"path\"") {
-                    let v = rest.trim().trim_matches('"').replace("\\\\", "\\");
-                    libraries.push(PathBuf::from(v));
+                let trimmed = line.trim();
+                if let Some(rest) = trimmed.strip_prefix("\"path\"") {
+                    let library = rest.trim().trim_matches('"').replace("\\\\", "\\");
+                    libraries.push(PathBuf::from(library));
                 }
             }
         }
@@ -106,15 +106,15 @@ fn steam_libraries() -> Vec<PathBuf> {
 fn first_with(candidates: impl IntoIterator<Item = PathBuf>, marker: &str) -> Option<String> {
     candidates
         .into_iter()
-        .find(|p| p.join(marker).is_dir())
-        .map(|p| p.to_string_lossy().into_owned())
+        .find(|dir| dir.join(marker).is_dir())
+        .map(|dir| dir.to_string_lossy().into_owned())
 }
 
 /// Find the EU4 install through Steam (registry + library folders).
 #[tauri::command]
 fn detect_eu4() -> Option<String> {
     first_with(
-        steam_libraries().into_iter().map(|l| l.join("steamapps").join("common").join("Europa Universalis IV")),
+        steam_libraries().into_iter().map(|library| library.join("steamapps").join("common").join("Europa Universalis IV")),
         "localisation",
     )
 }
@@ -126,11 +126,11 @@ const ANBENNAR_WORKSHOP_ID: &str = "1385440355";
 /// Documents/Paradox Interactive/Europa Universalis IV/mod whose name starts with "Anbennar".
 #[tauri::command]
 fn detect_anbennar() -> Option<String> {
-    let workshop = steam_libraries().into_iter().map(|l| {
-        l.join("steamapps").join("workshop").join("content").join("236850").join(ANBENNAR_WORKSHOP_ID)
+    let workshop = steam_libraries().into_iter().map(|library| {
+        library.join("steamapps").join("workshop").join("content").join("236850").join(ANBENNAR_WORKSHOP_ID)
     });
-    if let Some(p) = first_with(workshop, "missions") {
-        return Some(p);
+    if let Some(dir) = first_with(workshop, "missions") {
+        return Some(dir);
     }
     let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
     let mod_dir = PathBuf::from(home).join("Documents/Paradox Interactive/Europa Universalis IV/mod");
@@ -140,11 +140,11 @@ fn detect_anbennar() -> Option<String> {
         // `key = "value"` lines of the .mod descriptor
         let field = |key: &str| {
             text.lines()
-                .filter_map(|l| l.trim().strip_prefix(key)?.trim_start().strip_prefix('='))
-                .map(|v| v.trim().trim_matches('"').to_string())
+                .filter_map(|line| line.trim().strip_prefix(key)?.trim_start().strip_prefix('='))
+                .map(|value| value.trim().trim_matches('"').to_string())
                 .next()
         };
-        if field("name").is_some_and(|n| n.to_lowercase().starts_with("anbennar")) {
+        if field("name").is_some_and(|name| name.to_lowercase().starts_with("anbennar")) {
             found.extend(field("path").map(PathBuf::from));
         }
     }

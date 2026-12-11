@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { hydrateIcons } from './lib/sprites';
+  import { hydrateIcons } from './lib/img/sprites';
 
   let { tip }: { tip: Tip | null } = $props();
   let el = $state<HTMLElement>();
@@ -29,16 +29,16 @@
       return;
     }
     void tip.html;
-    const pad = 16, w = el.offsetWidth, h = el.offsetHeight;
+    const pad = 16, width = el.offsetWidth, height = el.offsetHeight;
     let x = tip.x + pad, y = tip.y + pad;
-    if (x + w > innerWidth - 8) {
-      x = tip.x - w - pad;
+    if (x + width > innerWidth - 8) {
+      x = tip.x - width - pad;
     }
     if (x < 8) {
       x = 8;
     }
-    if (y + h > innerHeight - 8) {
-      y = Math.max(8, innerHeight - h - 8);
+    if (y + height > innerHeight - 8) {
+      y = Math.max(8, innerHeight - height - 8);
     }
     left = x; top = y;
   });

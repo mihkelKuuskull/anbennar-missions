@@ -1,6 +1,6 @@
 // Sprites as image URLs (decoded once and cached until the next load).
-import { Data } from './data';
-import { Loc } from './loc';
+import { Data } from '../data';
+import { Loc } from '../localisation';
 
 const cache = new Map<string, Promise<string | null>>();
 
@@ -10,11 +10,11 @@ export function clearSprites() {
 
 /** Promise of a data: URL for a sprite name (and frame), or null if it can't be found */
 export function spriteURL(name: string, frame = 0) {
-  const k = name + '#' + frame;
-  if (!cache.has(k)) {
-    cache.set(k, Data.sprite(name, frame).then(c => c ? c.toDataURL() : null));
+  const key = name + '#' + frame;
+  if (!cache.has(key)) {
+    cache.set(key, Data.sprite(name, frame).then(canvas => canvas ? canvas.toDataURL() : null));
   }
-  return cache.get(k)!;
+  return cache.get(key)!;
 }
 
 /** The sprite name for a mission's `icon`, or null */
@@ -53,13 +53,13 @@ export function hydrateIcons(root: HTMLElement | null | undefined) {
   for (const el of root.querySelectorAll<HTMLElement>('.ticon[data-icon]')) {
     const name = el.dataset.icon ?? '';
     el.removeAttribute('data-icon');
-    const cand = ['GFX_text_' + name, 'GFX_' + name, name].find(n => Data.sprites.has(n));
+    const cand = ['GFX_text_' + name, 'GFX_' + name, name].find(candidate => Data.sprites.has(candidate));
     if (!cand) {
       el.textContent = '';
       continue;
     }
-    void spriteURL(cand).then(u => { if (u) {
-      el.innerHTML = `<img src="${u}" alt="${Loc.esc(name)}">`;
+    void spriteURL(cand).then(url => { if (url) {
+      el.innerHTML = `<img src="${url}" alt="${Loc.escape(name)}">`;
     } });
   }
 }

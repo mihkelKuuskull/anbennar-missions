@@ -1,6 +1,6 @@
 // Mission helpers shared by the UI: names, the country index, the mission graph and tooltip text.
 import { Data, type Mission, type Series } from './data';
-import { Loc } from './loc';
+import { Loc } from './localisation';
 import { Describe, type Mode } from './describe';
 import type { MaybeBlock } from './parser';
 
@@ -16,33 +16,33 @@ export type CountryIndex = Map<string, Country>;
  */
 export function buildCountryIndex() {
   const index: CountryIndex = new Map();
-  for (const f of Data.missionFiles) {
-    for (const s of f.series) {
-      for (const [t, origins] of s.tagOrigins) {
-        if (!index.has(t)) {
-          index.set(t, { entries: [], origins: [] });
+  for (const file of Data.missionFiles) {
+    for (const series of file.series) {
+      for (const [tag, origins] of series.tagOrigins) {
+        if (!index.has(tag)) {
+          index.set(tag, { entries: [], origins: [] });
         }
-        index.get(t)!.entries.push({ series: s, origins });
+        index.get(tag)!.entries.push({ series: series, origins });
       }
     }
   }
-  for (const c of index.values()) {
-    const all = new Set(c.entries.flatMap(e => e.origins ? [...e.origins] : []));
-    c.origins = [...all].sort((a, b) => countryName(a).localeCompare(countryName(b)));
+  for (const country of index.values()) {
+    const all = new Set(country.entries.flatMap(entry => entry.origins ? [...entry.origins] : []));
+    country.origins = [...all].sort((left, right) => countryName(left).localeCompare(countryName(right)));
   }
   return index;
 }
 
 /** The series a country has when it was `origin` (null: none of its listed origins). */
 export const seriesFor = (country: Country | null | undefined, origin: string | null) =>
-  country ? country.entries.filter(e => !e.origins || (origin != null && e.origins.has(origin))).map(e => e.series) : [];
+  country ? country.entries.filter(entry => !entry.origins || (origin != null && entry.origins.has(origin))).map(entry => entry.series) : [];
 
 /** The origin to show when none was picked: the first one, so a formed nation isn't shown bare. */
 export const defaultOrigin = (country: Country | null | undefined) => country?.origins[0] ?? null;
 
-export const countryName = (t: string) => Loc.plain(Loc.raw(t) || t);
-export const missionTitle = (m: Mission) => Loc.plain(Loc.raw(m.name + '_title') || Describe.humanize(m.name));
-export const missionTitleHTML = (m: Mission) => Loc.format(Loc.raw(m.name + '_title') || Describe.humanize(m.name));
+export const countryName = (tag: string) => Loc.plain(Loc.raw(tag) || tag);
+export const missionTitle = (mission: Mission) => Loc.plain(Loc.raw(mission.name + '_title') || Describe.humanize(mission.name));
+export const missionTitleHTML = (mission: Mission) => Loc.format(Loc.raw(mission.name + '_title') || Describe.humanize(mission.name));
 
 // ---------- magic schools and artificery (Anbennar) ----------
 export const SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation'];
@@ -68,90 +68,90 @@ export interface MagicNeeds {
 }
 export function magicNeeds(series: Series[]): MagicNeeds {
   const schools = new Map<string, SchoolNeed>(), unlocks = new Set<string>(), requires = new Set<string>();
-  const addSchool = (school: string, level: number, m: Mission) => {
-    const s = schools.get(school) || schools.set(school, { level: -1, missions: [] }).get(school)!;
-    s.level = Math.max(s.level, level);
-    if (!s.missions.includes(m.name)) {
-      s.missions.push(m.name);
+  const addSchool = (school: string, level: number, mission: Mission) => {
+    const need = schools.get(school) || schools.set(school, { level: -1, missions: [] }).get(school)!;
+    need.level = Math.max(need.level, level);
+    if (!need.missions.includes(mission.name)) {
+      need.missions.push(mission.name);
     }
   };
-  function walkTrigger(block: MaybeBlock, m: Mission, conditional: boolean) {
+  function walkTrigger(block: MaybeBlock, mission: Mission, conditional: boolean) {
     if (!Array.isArray(block)) {
       return;
     }
-    for (const n of block) {
-      if (NEGATE.has(n.k) || n.k === 'limit') {
+    for (const node of block) {
+      if (NEGATE.has(node.key) || node.key === 'limit') {
         continue;
       }
-      const lv = n.k.match(schoolLevelRe);
-      if (lv && n.v === 'yes') {
-        addSchool(lv[2], +lv[3], m);
+      const lv = node.key.match(schoolLevelRe);
+      if (lv && node.value === 'yes') {
+        addSchool(lv[2], +lv[3], mission);
       }
-      else if (Array.isArray(n.v) && /school|spell/.test(n.k)) {
-        const sc = n.v.find(c => c.k === 'school');
-        if (sc && typeof sc.v === 'string' && SCHOOLS.includes(sc.v)) {
-          addSchool(sc.v, -1, m);
+      else if (Array.isArray(node.value) && /school|spell/.test(node.key)) {
+        const sc = node.value.find(child => child.key === 'school');
+        if (sc && typeof sc.value === 'string' && SCHOOLS.includes(sc.value)) {
+          addSchool(sc.value, -1, mission);
         }
       }
       if (!conditional) {
-        if (artificeTriggerRe.test(n.k)) {
-          requires.add(m.name);
+        if (artificeTriggerRe.test(node.key)) {
+          requires.add(mission.name);
         }
-        else if (n.k === 'has_estate' && n.v === 'estate_artificers') {
-          requires.add(m.name);
+        else if (node.key === 'has_estate' && node.value === 'estate_artificers') {
+          requires.add(mission.name);
         }
-        else if (n.k === 'has_country_flag' && (n.v === 'artificery_unlocked' || n.v === 'magic_artificery_artificery_only')) {
-          requires.add(m.name);
+        else if (node.key === 'has_country_flag' && (node.value === 'artificery_unlocked' || node.value === 'magic_artificery_artificery_only')) {
+          requires.add(mission.name);
         }
-        else if (/^estate_(loyalty|influence)$/.test(n.k) && Array.isArray(n.v) && n.v.some(c => c.k === 'estate' && c.v === 'estate_artificers')) {
-          requires.add(m.name);
+        else if (/^estate_(loyalty|influence)$/.test(node.key) && Array.isArray(node.value) && node.value.some(child => child.key === 'estate' && child.value === 'estate_artificers')) {
+          requires.add(mission.name);
         }
       }
-      if (Array.isArray(n.v)) {
-        walkTrigger(n.v, m, conditional || CONDITIONAL.has(n.k));
+      if (Array.isArray(node.value)) {
+        walkTrigger(node.value, mission, conditional || CONDITIONAL.has(node.key));
       }
     }
   }
 
-  function walkEffect(block: MaybeBlock, m: Mission) {
+  function walkEffect(block: MaybeBlock, mission: Mission) {
     if (!Array.isArray(block)) {
       return;
     }
-    for (const n of block) {
-      if (n.k === 'limit') {
+    for (const node of block) {
+      if (node.key === 'limit') {
         continue;
       }
-      if (n.k === 'unlock_artificery' && n.v === 'yes') {
-        unlocks.add(m.name);
+      if (node.key === 'unlock_artificery' && node.value === 'yes') {
+        unlocks.add(mission.name);
       }
-      else if (n.k === 'id' && typeof n.v === 'string' && /^magic_artificery_setup\./.test(n.v)) {
-        unlocks.add(m.name);
+      else if (node.key === 'id' && typeof node.value === 'string' && /^magic_artificery_setup\./.test(node.value)) {
+        unlocks.add(mission.name);
       }
-      if (Array.isArray(n.v)) {
-        walkEffect(n.v, m);
+      if (Array.isArray(node.value)) {
+        walkEffect(node.value, mission);
       }
     }
   }
-  for (const s of series) {
-    for (const m of s.missions) {
-      walkTrigger(m.trigger, m, false);
-      walkEffect(m.effect, m);
+  for (const seriesItem of series) {
+    for (const mission of seriesItem.missions) {
+      walkTrigger(mission.trigger, mission, false);
+      walkEffect(mission.effect, mission);
     }
   }
-  const sorted = new Map([...schools].sort((a, b) => SCHOOLS.indexOf(a[0]) - SCHOOLS.indexOf(b[0])));
+  const sorted = new Map([...schools].sort((left, right) => SCHOOLS.indexOf(left[0]) - SCHOOLS.indexOf(right[0])));
   return { schools: sorted, artificery: { unlocks: [...unlocks], requires: [...requires] } };
 }
 
 // ---------- the mission graph ----------
 export function ancestors(name: string, acc = new Set<string>()) {
-  const m = Data.missionIndex.get(name);
-  if (!m) {
+  const mission = Data.missionIndex.get(name);
+  if (!mission) {
     return acc;
   }
-  for (const r of m.required) {
-    if (!acc.has(r)) {
-      acc.add(r);
-      ancestors(r, acc);
+  for (const requiredName of mission.required) {
+    if (!acc.has(requiredName)) {
+      acc.add(requiredName);
+      ancestors(requiredName, acc);
     }
   }
   return acc;
@@ -159,19 +159,19 @@ export function ancestors(name: string, acc = new Set<string>()) {
 
 export function dependents(name: string) {
   const out: Mission[] = [];
-  for (const m of Data.missionIndex.values()) {
-    if (m.required.includes(name)) {
-      out.push(m);
+  for (const mission of Data.missionIndex.values()) {
+    if (mission.required.includes(name)) {
+      out.push(mission);
     }
   }
   return out;
 }
 
 export function descendants(name: string, acc = new Set<string>()) {
-  for (const m of dependents(name)) {
-    if (!acc.has(m.name)) {
-      acc.add(m.name);
-      descendants(m.name, acc);
+  for (const mission of dependents(name)) {
+    if (!acc.has(mission.name)) {
+      acc.add(mission.name);
+      descendants(mission.name, acc);
     }
   }
   return acc;
@@ -186,30 +186,30 @@ export function describeSection(block: MaybeBlock, mode: Mode, scope: string) {
   return Describe.describe(block, mode, { ...descOpts, scope }) || '<div class="dim">Nothing visible (only hidden script)</div>';
 }
 
-export function missionDesc(m: Mission) {
-  const d = Loc.raw(m.name + '_desc');
-  return d ? Loc.format(d, { icon: Describe.icon }) : '';
+export function missionDesc(mission: Mission) {
+  const desc = Loc.raw(mission.name + '_desc');
+  return desc ? Loc.format(desc, { icon: Describe.icon }) : '';
 }
 
 /** Tooltip for a mission. part: null (everything), 'trigger' or 'effect'. isShown(name): is it in the visible tree? */
-export function missionTooltip(m: Mission, part: 'trigger' | 'effect' | null, isShown: (name: string) => boolean) {
-  let h = '';
+export function missionTooltip(mission: Mission, part: 'trigger' | 'effect' | null, isShown: (name: string) => boolean) {
+  let html = '';
   if (!part) {
-    h += `<div class="tt-title">${missionTitleHTML(m)}</div>`;
-    const d = missionDesc(m);
-    if (d) {
-      h += `<div class="tt-desc">${d}</div>`;
+    html += `<div class="tt-title">${missionTitleHTML(mission)}</div>`;
+    const desc = missionDesc(mission);
+    if (desc) {
+      html += `<div class="tt-desc">${desc}</div>`;
     }
-    const ext = m.required.filter(r => !isShown(r));
+    const ext = mission.required.filter(name => !isShown(name));
     if (ext.length) {
-      h += `<div class="tt-sec">Also requires</div><div>${ext.map(r => `<span class="y">${Describe.missionTitle(r)}</span>`).join(', ')}</div>`;
+      html += `<div class="tt-sec">Also requires</div><div>${ext.map(name => `<span class="y">${Describe.missionTitle(name)}</span>`).join(', ')}</div>`;
     }
   }
   if (!part || part === 'trigger') {
-    h += `<div class="tt-sec">Requirements</div>${describeSection(m.trigger, 'trigger', 'country')}`;
+    html += `<div class="tt-sec">Requirements</div>${describeSection(mission.trigger, 'trigger', 'country')}`;
   }
   if (!part || part === 'effect') {
-    h += `<div class="tt-sec">Rewards</div>${describeSection(m.effect, 'effect', 'country')}`;
+    html += `<div class="tt-sec">Rewards</div>${describeSection(mission.effect, 'effect', 'country')}`;
   }
-  return h;
+  return html;
 }

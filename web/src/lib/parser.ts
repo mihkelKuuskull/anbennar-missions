@@ -1,92 +1,93 @@
 // Clausewitz (Paradox script) parser.
-// A node is { k, op, v, s, e }:
-//   k  - key (string) or for bare list items the item itself
-//   op - '=', '<', '>', '<=', '>=', '!=', '?=' or null for bare items
-//   v  - string value, an array of child nodes (block), or null for bare items
-//   s,e - source offsets of the block body (only for blocks), used to re-read raw text
+// A node is { key, op, value, start, end, quoted }:
+//   key        - key (string) or for bare list items the item itself
+//   op         - '=', '<', '>', '<=', '>=', '!=', '?=' or null for bare items
+//   value      - string value, an array of child nodes (block), or null for bare items
+//   start, end - source offsets of the block body (only for blocks), used to re-read raw text
+//   quoted     - whether the value (or bare item) was written in quotes
 
 export type Op = '=' | '<' | '>' | '<=' | '>=' | '!=' | '?=';
 /** A block's children, in order */
 export type Block = PNode[];
 /** What can follow `key =`: a word / quoted string, or a { block } */
 export type Value = string | Block;
-/** `key = value` (s/e only for blocks) */
-export interface KeyNode { k: string; op: Op; v: Value; s?: number; e?: number; q?: boolean }
+/** `key = value` (start/end only for blocks) */
+export interface KeyNode { key: string; op: Op; value: Value; start?: number; end?: number; quoted?: boolean }
 /** A bare item in a list, like the `a b c` in `x = { a b c }` */
-export interface BareNode { k: string; op: null; v: null; q: boolean; s?: undefined; e?: undefined }
+export interface BareNode { key: string; op: null; value: null; quoted: boolean; start?: undefined; end?: undefined }
 export type PNode = KeyNode | BareNode;
 /** Anything that might be a block: a string (or nothing) just has no children */
 export type MaybeBlock = Value | null | undefined;
 
 type Token =
-  | { t: '{'; p: number }
-  | { t: '}'; p: number }
-  | { t: 's'; v: string; q?: boolean; p: number }
-  | { t: 'op'; v: Op; p: number };
+  | { type: '{'; pos: number }
+  | { type: '}'; pos: number }
+  | { type: 's'; value: string; quoted?: boolean; pos: number }
+  | { type: 'op'; value: Op; pos: number };
 
 export const PDX = (() => {
   const OPS = ['<=', '>=', '!=', '?=', '==', '=', '<', '>'] as const;
 
   function tokenize(text: string) {
     const toks: Token[] = [];
-    const n = text.length;
+    const length = text.length;
     let i = 0;
-    while (i < n) {
-      const c = text.charCodeAt(i);
+    while (i < length) {
+      const charCode = text.charCodeAt(i);
       // whitespace
-      if (c <= 32 || c === 0xfeff) {
+      if (charCode <= 32 || charCode === 0xfeff) {
         i++;
         continue;
       }
       // comment
-      if (c === 35 /* # */) {
-        while (i < n && text.charCodeAt(i) !== 10) {
+      if (charCode === 35 /* # */) {
+        while (i < length && text.charCodeAt(i) !== 10) {
           i++;
         }
         continue;
       }
-      if (c === 123 /* { */ || c === 125 /* } */) {
-        toks.push(c === 123 ? { t: '{', p: i } : { t: '}', p: i });
+      if (charCode === 123 /* { */ || charCode === 125 /* } */) {
+        toks.push(charCode === 123 ? { type: '{', pos: i } : { type: '}', pos: i });
         i++;
         continue;
       }
-      if (c === 34 /* " */) {
+      if (charCode === 34 /* " */) {
         let j = i + 1;
-        let s = '';
-        while (j < n) {
+        let quoted = '';
+        while (j < length) {
           const cj = text.charCodeAt(j);
-          if (cj === 92 && j + 1 < n && text.charCodeAt(j + 1) === 34) {
-            s += '"';
+          if (cj === 92 && j + 1 < length && text.charCodeAt(j + 1) === 34) {
+            quoted += '"';
             j += 2;
             continue;
           }
           if (cj === 34) {
             break;
           }
-          s += text[j];
+          quoted += text[j];
           j++;
         }
-        toks.push({ t: 's', v: s, q: true, p: i });
+        toks.push({ type: 's', value: quoted, quoted: true, pos: i });
         i = j + 1;
         continue;
       }
-      if (c === 61 || c === 60 || c === 62 || c === 33 || c === 63) {
+      if (charCode === 61 || charCode === 60 || charCode === 62 || charCode === 33 || charCode === 63) {
         let op: (typeof OPS)[number] | null = null;
-        for (const o of OPS) {
-          if (text.startsWith(o, i)) {
-            op = o;
+        for (const operator of OPS) {
+          if (text.startsWith(operator, i)) {
+            op = operator;
             break;
           }
         }
         if (op) {
-          toks.push({ t: 'op', v: op === '==' ? '=' : op, p: i });
+          toks.push({ type: 'op', value: op === '==' ? '=' : op, pos: i });
           i += op.length;
           continue;
         }
       }
       // bare word
       let j = i;
-      while (j < n) {
+      while (j < length) {
         const cj = text.charCodeAt(j);
         if (cj <= 32 || cj === 123 || cj === 125 || cj === 61 || cj === 60 || cj === 62 || cj === 35 || cj === 34) {
           break;
@@ -99,7 +100,7 @@ export const PDX = (() => {
       if (j === i) {
         j = i + 1;
       }
-      toks.push({ t: 's', v: text.slice(i, j), p: i });
+      toks.push({ type: 's', value: text.slice(i, j), pos: i });
       i = j;
     }
     return toks;
@@ -113,7 +114,7 @@ export const PDX = (() => {
       const out: Block = [];
       while (pos < toks.length) {
         const tk = toks[pos];
-        if (tk.t === '}') {
+        if (tk.type === '}') {
           if (depth > 0) {
             pos++;
             return out;
@@ -121,52 +122,52 @@ export const PDX = (() => {
           pos++; // stray closing brace at top level: ignore
           continue;
         }
-        if (tk.t === '{') {
+        if (tk.type === '{') {
           // anonymous block (e.g. list of blocks)
           pos++;
-          const start = tk.p + 1;
-          const v = parseBlock(depth + 1);
-          out.push({ k: '', op: '=', v, s: start, e: prevEnd() });
+          const start = tk.pos + 1;
+          const value = parseBlock(depth + 1);
+          out.push({ key: '', op: '=', value: value, start: start, end: prevEnd() });
           continue;
         }
         // stray operator
-        if (tk.t === 'op') {
+        if (tk.type === 'op') {
           pos++;
           continue;
         }
         // string token
         const nx = toks[pos + 1];
-        if (nx && nx.t === 'op') {
-          const key = tk.v;
-          const op = nx.v;
+        if (nx && nx.type === 'op') {
+          const key = tk.value;
+          const op = nx.value;
           pos += 2;
           const vt = toks[pos];
           if (!vt) {
-            out.push({ k: key, op, v: '' });
+            out.push({ key: key, op, value: '' });
             break;
           }
-          if (vt.t === '{') {
+          if (vt.type === '{') {
             pos++;
-            const start = vt.p + 1;
-            const v = parseBlock(depth + 1);
-            out.push({ k: key, op, v, s: start, e: prevEnd() });
-          } else if (vt.t === 's') {
+            const start = vt.pos + 1;
+            const value = parseBlock(depth + 1);
+            out.push({ key: key, op, value: value, start: start, end: prevEnd() });
+          } else if (vt.type === 's') {
             pos++;
             // handle "key = rgb { 1 2 3 }" / "hsv { }"
             const after = toks[pos];
-            if (after && after.t === '{' && !vt.q && /^(rgb|hsv|hsv360)$/i.test(vt.v)) {
+            if (after && after.type === '{' && !vt.quoted && /^(rgb|hsv|hsv360)$/i.test(vt.value)) {
               pos++;
-              const v = parseBlock(depth + 1);
-              out.push({ k: key, op, v });
+              const value = parseBlock(depth + 1);
+              out.push({ key: key, op, value: value });
             } else {
-              out.push({ k: key, op, v: vt.v, q: !!vt.q });
+              out.push({ key: key, op, value: vt.value, quoted: !!vt.quoted });
             }
           } else {
             // key = } -> empty value
-            out.push({ k: key, op, v: '' });
+            out.push({ key: key, op, value: '' });
           }
         } else {
-          out.push({ k: tk.v, op: null, v: null, q: !!tk.q });
+          out.push({ key: tk.value, op: null, value: null, quoted: !!tk.quoted });
           pos++;
         }
       }
@@ -174,8 +175,8 @@ export const PDX = (() => {
     }
 
     function prevEnd() {
-      const t = toks[pos - 1];
-      return t ? t.p : text.length;
+      const token = toks[pos - 1];
+      return token ? token.pos : text.length;
     }
 
     return parseBlock(0);
@@ -186,9 +187,9 @@ export const PDX = (() => {
     if (!Array.isArray(block)) {
       return undefined;
     }
-    for (const n of block) {
-      if (n.k === key && n.op) {
-        return n.v;
+    for (const node of block) {
+      if (node.key === key && node.op) {
+        return node.value;
       }
     }
     return undefined;
@@ -198,16 +199,16 @@ export const PDX = (() => {
     if (!Array.isArray(block)) {
       return [];
     }
-    return block.filter((n): n is KeyNode => n.k === key && !!n.op).map(n => n.v);
+    return block.filter((node): node is KeyNode => node.key === key && !!node.op).map(node => node.value);
   }
 
   function getNode(block: MaybeBlock, key: string) {
     if (!Array.isArray(block)) {
       return undefined;
     }
-    for (const n of block) {
-      if (n.k === key && n.op) {
-        return n;
+    for (const node of block) {
+      if (node.key === key && node.op) {
+        return node;
       }
     }
     return undefined;
@@ -217,14 +218,14 @@ export const PDX = (() => {
     if (!Array.isArray(block)) {
       return [];
     }
-    return block.filter(n => n.op === null).map(n => n.k);
+    return block.filter(node => node.op === null).map(node => node.key);
   }
 
   // Decode bytes as UTF-8, falling back to Windows-1252 (EU4 script files are often ANSI)
   const utf8 = new TextDecoder('utf-8', { fatal: true });
   const cp1252 = new TextDecoder('windows-1252');
   function decode(bytes: Uint8Array) {
-    try { return utf8.decode(bytes); } catch (e) { return cp1252.decode(bytes); }
+    try { return utf8.decode(bytes); } catch (error) { return cp1252.decode(bytes); }
   }
 
   return { tokenize, parse, get, getAll, getNode, bareValues, decode };

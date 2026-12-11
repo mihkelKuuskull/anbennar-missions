@@ -28,15 +28,15 @@ export class AppFS {
 
   async readBytes(path: string) {
     try {
-      const r = await AppFS.invoke<ArrayBuffer | ArrayBufferView<ArrayBuffer> | number[]>('read_file', { root: this.root, path });
-      if (r instanceof ArrayBuffer) {
-        return r;
+      const result = await AppFS.invoke<ArrayBuffer | ArrayBufferView<ArrayBuffer> | number[]>('read_file', { root: this.root, path });
+      if (result instanceof ArrayBuffer) {
+        return result;
       }
-      if (ArrayBuffer.isView(r)) {
-        return r.buffer.slice(r.byteOffset, r.byteOffset + r.byteLength);
+      if (ArrayBuffer.isView(result)) {
+        return result.buffer.slice(result.byteOffset, result.byteOffset + result.byteLength);
       }
-      return new Uint8Array(r).buffer;
-    } catch (e) { return null; }
+      return new Uint8Array(result).buffer;
+    } catch (error) { return null; }
   }
 
   async exists(path: string) {

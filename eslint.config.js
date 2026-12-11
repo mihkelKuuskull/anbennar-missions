@@ -56,7 +56,7 @@ export default ts.config(
         // Other blocks (functions etc.): either style, as long as both braces match.
         consistent: true,
       }],
-      // The describe tables give every handler the same (v, ctx) signature, so unused
+      // The describe tables give every handler the same (value, ctx) signature, so unused
       // parameters are normal; unused variables are still errors.
       '@typescript-eslint/no-unused-vars': [
         'error',

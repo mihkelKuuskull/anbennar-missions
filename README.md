@@ -49,7 +49,7 @@ It's a [Tauri](https://tauri.app) app: a small Rust program (`src-tauri/`) that 
 - `web/src/lib/describe.ts`: script → English
 - `web/src/lib/data.ts`: loads missions, localisation, sprites, scripted triggers/effects, modifiers, events
 - `web/src/lib/missions.ts`: country index, required/unlocked missions, tooltip text
-- `web/src/lib/images.ts`, `sprites.ts`: DDS/TGA decoding, sprites as image URLs
+- `web/src/lib/img/images.ts`, `img/sprites.ts`: DDS/TGA decoding, sprites as image URLs
 - `web/src/lib/fs.ts`: asks the Rust side to list and read files
 - `src-tauri/src/main.rs`: desktop shell (file access, folder dialog, finding EU4 through Steam)
 

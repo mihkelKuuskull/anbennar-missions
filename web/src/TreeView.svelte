@@ -1,9 +1,9 @@
 <!-- The country header and its mission tree: columns of missions with arrows between them. -->
 <script lang="ts">
   import { Data, type Mission, type Series } from './lib/data';
-  import { iconSpriteName, type Chrome } from './lib/sprites';
+  import { iconSpriteName, type Chrome } from './lib/img/sprites';
   import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS } from './lib/missions';
-  import { Loc } from './lib/loc';
+  import { Loc } from './lib/localisation';
   import Sprite from './Sprite.svelte';
 
   interface Props {
@@ -24,46 +24,53 @@
     onorigin: (origin: string | null) => void;
     onselect: (name: string) => void;
     onclear: () => void;
-    ontip: (html: string, e: MouseEvent) => void;
-    onmovetip: (e: MouseEvent) => void;
+    ontip: (html: string, event: MouseEvent) => void;
+    onmovetip: (event: MouseEvent) => void;
     onhidetip: () => void;
   }
   let { tag, series, shown, selected, zoom, chrome, origins = [], origin = null, hasBase = false, onorigin,
     onselect, onclear, ontip, onmovetip, onhidetip }: Props = $props();
 
   /** A mission's cell, at its top-left corner */
-  interface Item { m: Mission; x: number; y: number }
-  /** An arrow from a required mission (a) to the one that needs it (b); x1 / x2 are its ends */
-  interface Edge { a: Item; b: Item; from: string; to: string; port: number; x1: number; x2: number }
+  interface Item { mission: Mission; x: number; y: number }
+  /** An arrow from a required mission (source) to the one that needs it (target); x1 / x2 are its ends */
+  interface Edge { source: Item; target: Item; from: string; to: string; port: number; x1: number; x2: number }
 
-  const CELL_W = 114, CELL_H = 160, HEAD_H = 4, PAD = 14;
+  const CELL_W = 114, CELL_H = 160, HEAD_H = 4, PAD = 14, UP_TOP = 22;
 
   // Like the game: one column per slot (1..highest slot used), row = mission position.
   // Series that share a slot share its column; if one would land on cells another
   // series already uses, it is moved down below them instead of overlapping.
   function layout(series: Series[]) {
-    const maxSlot = Math.max(1, ...series.map(s => s.slot));
+    const maxSlot = Math.max(1, ...series.map(entry => entry.slot));
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
     const used = new Map<number, Set<number>>(); // slot -> occupied rows
     const items: Item[] = [];
-    for (const s of series) {
-      if (!s.missions.length) {
+    for (const entry of series) {
+      if (!entry.missions.length) {
         continue;
       }
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
-      const rows = used.get(s.slot) || new Set();
-      used.set(s.slot, rows);
-      const collides = s.missions.some(m => rows.has(m.position));
-      const shift = collides ? Math.max(...rows) - Math.min(...s.missions.map(m => m.position)) + 1 : 0;
-      const x = PAD + (s.slot - 1) * CELL_W + (CELL_W - 103) / 2;
-      for (const m of s.missions) {
-        const row = m.position + shift;
+      const rows = used.get(entry.slot) || new Set();
+      used.set(entry.slot, rows);
+      const collides = entry.missions.some(mission => rows.has(mission.position));
+      const shift = collides ? Math.max(...rows) - Math.min(...entry.missions.map(mission => mission.position)) + 1 : 0;
+      const x = PAD + (entry.slot - 1) * CELL_W + (CELL_W - 103) / 2;
+      for (const mission of entry.missions) {
+        const row = mission.position + shift;
         rows.add(row);
-        items.push({ m, x, y: HEAD_H + (row - 1) * CELL_H + 10 });
+        items.push({ mission, x, y: HEAD_H + (row - 1) * CELL_H + 10 });
       }
     }
-    const maxRow = Math.max(1, ...[...used.values()].flatMap(r => [...r]));
-    return { items, w: PAD * 2 + maxSlot * CELL_W, h: HEAD_H + maxRow * CELL_H + 20 };
+    const maxRow = Math.max(1, ...[...used.values()].flatMap(rowSet => [...rowSet]));
+    // An arrow that runs back up into the first row turns above it: make room for that
+    const y0 = HEAD_H + 10;
+    const at = new Map(items.map(it => [it.mission.name, it]));
+    const top = items.some(it => it.y === y0 && it.mission.required.some(name => at.has(name) && at.get(name)!.y >= it.y)) ? UP_TOP : 0;
+    for (const it of items) {
+      it.y += top;
+    }
+    return { items, width: PAD * 2 + maxSlot * CELL_W, height: HEAD_H + top + maxRow * CELL_H + 20 };
   }
 
   // Like the game, every arrow gets its own exit point under the source and entry point above
@@ -71,78 +78,103 @@
   // share a mission sit side by side instead of merging. The bend is mid-way through the gap
   // above the target.
   const MID = 51.5, PORT = 12;
-  const spread = (i: number, n: number) => (i - (n - 1) / 2) * PORT;
+  const spread = (index: number, count: number) => (index - (count - 1) / 2) * PORT;
   function routeArrows(items: Item[], byName: Map<string, Item>) {
-    const list = items.flatMap(it => it.m.required.filter(r => byName.has(r))
-      .map((r): Edge => ({ a: byName.get(r)!, b: it, from: r, to: it.m.name, port: 0, x1: 0, x2: 0 })));
+    const list = items.flatMap(it => it.mission.required.filter(name => byName.has(name))
+      .map((name): Edge => ({ source: byName.get(name)!, target: it, from: name, to: it.mission.name, port: 0, x1: 0, x2: 0 })));
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
     const outs = new Map<string, Edge[]>(), ins = new Map<string, Edge[]>();
-    for (const e of list) {
-      (outs.get(e.from) || outs.set(e.from, []).get(e.from)!).push(e);
-      (ins.get(e.to) || ins.set(e.to, []).get(e.to)!).push(e);
+    for (const edge of list) {
+      (outs.get(edge.from) || outs.set(edge.from, []).get(edge.from)!).push(edge);
+      (ins.get(edge.to) || ins.set(edge.to, []).get(edge.to)!).push(edge);
     }
     // An arrow straight down its own column takes the middle port, so it stays a straight line
     // and the others fan out to its left and right instead of jogging across it.
-    const ports = (es: Edge[], own: (e: Edge) => Item, other: (e: Edge) => Item) => {
-      const s = es.findIndex(e => other(e).x === own(e).x);
-      es.forEach((e, i) => { e.port = s < 0 ? spread(i, es.length) : (i - s) * PORT; });
+    const ports = (es: Edge[], own: (edge: Edge) => Item, other: (edge: Edge) => Item) => {
+      const straight = es.findIndex(edge => other(edge).x === own(edge).x);
+      es.forEach((edge, i) => { edge.port = straight < 0 ? spread(i, es.length) : (i - straight) * PORT; });
     };
     for (const es of outs.values()) {
-      es.sort((p, q) => p.b.x - q.b.x || p.b.y - q.b.y);
-      ports(es, e => e.a, e => e.b);
-      for (const e of es) {
-        e.x1 = e.a.x + MID + e.port;
+      es.sort((left, right) => left.target.x - right.target.x || left.target.y - right.target.y);
+      ports(es, edge => edge.source, edge => edge.target);
+      for (const edge of es) {
+        edge.x1 = edge.source.x + MID + edge.port;
       }
     }
     for (const es of ins.values()) {
-      es.sort((p, q) => p.a.x - q.a.x || p.a.y - q.a.y);
-      ports(es, e => e.b, e => e.a);
-      for (const e of es) {
-        e.x2 = e.b.x + MID + e.port;
+      es.sort((left, right) => left.source.x - right.source.x || left.source.y - right.source.y);
+      ports(es, edge => edge.target, edge => edge.source);
+      for (const edge of es) {
+        edge.x2 = edge.target.x + MID + edge.port;
       }
     }
     // Straight down within a column: keep the line straight when one end has only this arrow
-    for (const e of list) {
-      if (e.a.x === e.b.x) {
-        if (ins.get(e.to)!.length === 1) {
-          e.x2 = e.x1;
+    for (const edge of list) {
+      if (edge.source.x === edge.target.x) {
+        if (ins.get(edge.to)!.length === 1) {
+          edge.x2 = edge.x1;
         }
-        else if (outs.get(e.from)!.length === 1) {
-          e.x1 = e.x2;
+        else if (outs.get(edge.from)!.length === 1) {
+          edge.x1 = edge.x2;
         }
       }
     }
-    return list.map(e => {
-      const y1 = e.a.y + 123, y2 = e.b.y - 2;
+    // An arrow pointing back up, or one whose drop down the source's column would pass behind
+    // other missions, steps out into the gutter beside the column (on the target's side) instead.
+    // A run straight down a column may take either side; runs sharing a gutter get their own lanes.
+    const blocked = (edge: Edge) => edge.target.y <= edge.source.y
+      || items.some(it => it.x === edge.source.x && it.y > edge.source.y && it.y < edge.target.y);
+    const GUT = (CELL_W - 103) / 2;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
+    const gutters = new Map<number, [number, number][]>();
+    const free = (gx: number, lo: number, hi: number) => !(gutters.get(gx) || []).some(([laneLo, laneHi]) => laneLo < hi && lo < laneHi);
+    return list.map(edge => {
+      const y1 = edge.source.y + 123, y2 = edge.target.y - 2;
       const midY = y2 - (CELL_H - 123) / 2;
-      const d = Math.abs(e.x1 - e.x2) < 0.5
-        ? `M${e.x1},${y1} V${y2}`
-        : `M${e.x1},${y1} V${midY} H${e.x2} V${y2}`;
-      return { from: e.from, to: e.to, d };
+      let path;
+      if (blocked(edge)) {
+        const left = edge.source.x - GUT, right = edge.source.x + 103 + GUT;
+        const sides = edge.target.x < edge.source.x ? [left] : edge.target.x > edge.source.x ? [right] : [right, left];
+        const lo = Math.min(y1 + 8, midY), hi = Math.max(y1 + 8, midY);
+        let gx = sides.find(side => free(side, lo, hi)) ?? sides[0];
+        const lanes = (gutters.get(gx) || gutters.set(gx, []).get(gx)!);
+        // still taken: shift into the free half of the gutter, a line's width over
+        if (!free(gx, lo, hi)) {
+          gx += gx === left ? -3.5 : 3.5;
+        }
+        lanes.push([lo, hi]);
+        path = `M${edge.x1},${y1} V${y1 + 8} H${gx} V${midY} H${edge.x2} V${y2}`;
+      }
+      else {
+        path = Math.abs(edge.x1 - edge.x2) < 0.5
+          ? `M${edge.x1},${y1} V${y2}`
+          : `M${edge.x1},${y1} V${midY} H${edge.x2} V${y2}`;
+      }
+      return { from: edge.from, to: edge.to, path };
     });
   }
 
-  const L = $derived(layout(series));
-  const byName = $derived(new Map(L.items.map(it => [it.m.name, it])));
-  const arrows = $derived(routeArrows(L.items, byName));
+  const tree = $derived(layout(series));
+  const byName = $derived(new Map(tree.items.map(it => [it.mission.name, it])));
+  const arrows = $derived(routeArrows(tree.items, byName));
   // `series` is read so a reload (new series objects) fetches the flag again
-  const flag = $derived.by(() => { void series; return Data.texture(`gfx/flags/${tag}.tga`).then(c => c ? c.toDataURL() : null); });
-  const z = $derived((+zoom || 100) / 100);
+  const flag = $derived.by(() => { void series; return Data.texture(`gfx/flags/${tag}.tga`).then(canvas => canvas ? canvas.toDataURL() : null); });
+  const scale = $derived((+zoom || 100) / 100);
 
   // magic schools and artificery the shown missions ask for, as header chips
   const magic = $derived(magicNeeds(series));
-  const titles = (names: string[]) => names.map(n => { const m = Data.missionIndex.get(n); return '• ' + (m ? missionTitle(m) : n); }).join('\n');
-  const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+  const titles = (names: string[]) => names.map(name => { const mission = Data.missionIndex.get(name); return '• ' + (mission ? missionTitle(mission) : name); }).join('\n');
+  const cap = (text: string) => text[0].toUpperCase() + text.slice(1);
   const artificeTip = $derived.by(() => {
     const { unlocks, requires } = magic.artificery;
-    let t = '';
+    let tip = '';
     if (unlocks.length) {
-      t += 'Unlocked by:\n' + titles(unlocks);
+      tip += 'Unlocked by:\n' + titles(unlocks);
     }
     if (requires.length) {
-      t += (t ? '\n\n' : '') + 'Needed by:\n' + titles(requires);
+      tip += (tip ? '\n\n' : '') + 'Needed by:\n' + titles(requires);
     }
-    return t;
+    return tip;
   });
 
   // highlighting: what the selected mission needs (anc) and what it unlocks (des)
@@ -164,45 +196,45 @@
   // ---------- tooltips (one listener for the whole tree) ----------
   let tipFor: string | null = null;
   // the mission cell an event happened in, and its mission's name
-  const cellOf = (e: Event) => (e.target as HTMLElement).closest<HTMLElement>('.mission');
+  const cellOf = (event: Event) => (event.target as HTMLElement).closest<HTMLElement>('.mission');
   function hideTip() {
     tipFor = null;
     onhidetip();
   }
 
-  function onmouseover(e: MouseEvent) {
-    const el = cellOf(e);
+  function onmouseover(event: MouseEvent) {
+    const el = cellOf(event);
     const it = el && byName.get(el.dataset.m ?? '');
     if (!el || !it) {
       return;
     }
-    const part = ((e.target as HTMLElement).dataset.part || null) as 'trigger' | 'effect' | null;
+    const part = ((event.target as HTMLElement).dataset.part || null) as 'trigger' | 'effect' | null;
     const key = el.dataset.m + '|' + part;
     if (tipFor === key) {
       return;
     }
     tipFor = key;
-    ontip(missionTooltip(it.m, part, n => shown.has(n)), e);
+    ontip(missionTooltip(it.mission, part, name => shown.has(name)), event);
   }
 
-  function onmouseout(e: MouseEvent) {
-    const to = e.relatedTarget as Element | null;
+  function onmouseout(event: MouseEvent) {
+    const to = event.relatedTarget as Element | null;
     if (to && to.closest && to.closest('.mission')) {
       return;
     }
     hideTip();
   }
 
-  function onclick(e: MouseEvent) {
-    const el = cellOf(e);
+  function onclick(event: MouseEvent) {
+    const el = cellOf(event);
     if (el) {
       hideTip();
       onselect(el.dataset.m ?? '');
     }
   }
 
-  function onbackgroundclick(e: MouseEvent) {
-    if (!cellOf(e)) {
+  function onbackgroundclick(event: MouseEvent) {
+    if (!cellOf(event)) {
       onclear();
     }
   }
@@ -211,15 +243,15 @@
 <section id="main">
   <div id="treeHeader">
     {#if tag}
-      <span id="flag">{#await flag then u}{#if u}<img src={u} alt="" style="height: 28px">{/if}{/await}</span>
+      <span id="flag">{#await flag then url}{#if url}<img src={url} alt="" style="height: 28px">{/if}{/await}</span>
       <h2>{countryName(tag)}</h2>
       <span class="dim">{tag}</span>
       {#if magic.schools.size}
         <span class="needs">
           <span class="dim">Magic</span>
-          {#each [...magic.schools] as [school, n] (school)}
-            {@const lv = SCHOOL_LEVELS[n.level]}
-            <span class="chip school" title="{lv ? `${lv[0]} ` : ''}{cap(school)} is needed by:&#10;{titles(n.missions)}">{cap(school)}{#if lv}<b>{@html Loc.format(`§${lv[1]}${lv[0]}§!`)}</b>{/if}</span>
+          {#each [...magic.schools] as [school, need] (school)}
+            {@const lv = SCHOOL_LEVELS[need.level]}
+            <span class="chip school" title="{lv ? `${lv[0]} ` : ''}{cap(school)} is needed by:&#10;{titles(need.missions)}">{cap(school)}{#if lv}<b>{@html Loc.format(`§${lv[1]}${lv[0]}§!`)}</b>{/if}</span>
           {/each}
         </span>
       {/if}
@@ -229,8 +261,8 @@
       {#if origins.length}
         <label class="origin" title="Formed nations keep some missions of the country they were formed from">
           Formed from
-          <select value={origin ?? ''} onchange={e => onorigin(e.currentTarget.value || null)}>
-            {#each origins as o (o)}<option value={o}>{countryName(o)} ({o})</option>{/each}
+          <select value={origin ?? ''} onchange={event => onorigin(event.currentTarget.value || null)}>
+            {#each origins as originTag (originTag)}<option value={originTag}>{countryName(originTag)} ({originTag})</option>{/each}
             {#if hasBase}<option value="">Another country</option>{/if}
           </select>
         </label>
@@ -250,30 +282,30 @@
         <p>Hover a mission to read its requirements and rewards in plain English. Click it to pin the details on the right. Folders are remembered for next time.</p>
       </div>
     {:else}
-      <div id="tree" style:width="{L.w}px" style:height="{L.h}px" style:transform="scale({z})"
-        style:margin-right="{L.w * (z - 1)}px" style:margin-bottom="{L.h * (z - 1)}px">
-        <svg id="arrows" width={L.w} height={L.h}>
+      <div id="tree" style:width="{tree.width}px" style:height="{tree.height}px" style:transform="scale({scale})"
+        style:margin-right="{tree.width * (scale - 1)}px" style:margin-bottom="{tree.height * (scale - 1)}px">
+        <svg id="arrows" width={tree.width} height={tree.height}>
           <defs>
             <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="9" refY="5" orient="auto">
               <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" stroke="#0009" stroke-width="1" />
             </marker>
           </defs>
-          {#each arrows as a}<path d={a.d} class="edge {arrowClass(a) ?? ''}" />{/each}
-          {#each arrows as a}<path marker-end="url(#ah)" d={a.d} class={arrowClass(a)} />{/each}
+          {#each arrows as arrow}<path d={arrow.path} class="edge {arrowClass(arrow) ?? ''}" />{/each}
+          {#each arrows as arrow}<path marker-end="url(#ah)" d={arrow.path} class={arrowClass(arrow)} />{/each}
         </svg>
         <!-- svelte-ignore a11y_mouse_events_have_key_events, a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div id="cells" {onmouseover} {onmouseout} {onclick} onmousemove={e => onmovetip(e)}>
-          {#each L.items as it}
-            {@const m = it.m}
-            {@const ext = m.required.filter(r => !byName.has(r)).length}
-            <div class="mission" data-m={m.name} style:left="{it.x}px" style:top="{it.y}px"
-              class:noframe={!chrome.frame} class:selected={m.name === selected} class:anc={anc.has(m.name)} class:desc={des.has(m.name)}
-              class:faded={selected && m.name !== selected && !anc.has(m.name) && !des.has(m.name)}>
-              <Sprite class="icon" name={iconSpriteName(m.icon) || chrome.placeholder} />
+        <div id="cells" {onmouseover} {onmouseout} {onclick} onmousemove={event => onmovetip(event)}>
+          {#each tree.items as it}
+            {@const mission = it.mission}
+            {@const ext = mission.required.filter(name => !byName.has(name)).length}
+            <div class="mission" data-m={mission.name} style:left="{it.x}px" style:top="{it.y}px"
+              class:noframe={!chrome.frame} class:selected={mission.name === selected} class:anc={anc.has(mission.name)} class:desc={des.has(mission.name)}
+              class:faded={selected && mission.name !== selected && !anc.has(mission.name) && !des.has(mission.name)}>
+              <Sprite class="icon" name={iconSpriteName(mission.icon) || chrome.placeholder} />
               {#if chrome.frame}<img class="frame" src={chrome.frame} alt="">{/if}
               <img class="trig" src={chrome.trig} alt="" data-part="trigger" style:visibility={chrome.trig ? null : 'hidden'}>
               <img class="eff" src={chrome.eff} alt="" data-part="effect" style:visibility={chrome.eff ? null : 'hidden'}>
-              <div class="title">{missionTitle(m)}</div>
+              <div class="title">{missionTitle(mission)}</div>
               {#if ext}<span class="ext" title="Requires {ext} mission(s) shown elsewhere">+{ext}</span>{/if}
             </div>
           {/each}

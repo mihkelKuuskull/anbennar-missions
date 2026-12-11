@@ -17,12 +17,12 @@
   }
 
   const entries = $derived(countries
-    ? [...countries].map(([t, c]) => ({ t, n: countryName(t), c: seriesFor(c, defaultOrigin(c)).reduce((a, s) => a + s.missions.length, 0) }))
-      .sort((a, b) => a.n.localeCompare(b.n))
+    ? [...countries].map(([tag, country]) => ({ tag, name: countryName(tag), count: seriesFor(country, defaultOrigin(country)).reduce((sum, entry) => sum + entry.missions.length, 0) }))
+      .sort((left, right) => left.name.localeCompare(right.name))
     : []);
   const visible = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    return q ? entries.filter(x => x.t.toLowerCase().includes(q) || x.n.toLowerCase().includes(q)) : entries;
+    const search = query.trim().toLowerCase();
+    return search ? entries.filter(entry => entry.tag.toLowerCase().includes(search) || entry.name.toLowerCase().includes(search)) : entries;
   });
 </script>
 
@@ -33,10 +33,10 @@
       <div class="listhead">Pick a mod folder first</div>
     {:else}
       <div class="listhead">Countries with missions ({visible.length})</div>
-      {#each visible as x (x.t)}
+      {#each visible as entry (entry.tag)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="item" class:active={active === x.t} onclick={() => onpick(x.t)}>
-          <span class="n">{x.n} <span class="dim">{x.t}</span></span><span class="c">{x.c}</span>
+        <div class="item" class:active={active === entry.tag} onclick={() => onpick(entry.tag)}>
+          <span class="n">{entry.name} <span class="dim">{entry.tag}</span></span><span class="c">{entry.count}</span>
         </div>
       {/each}
     {/if}

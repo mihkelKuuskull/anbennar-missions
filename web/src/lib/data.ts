@@ -75,6 +75,7 @@ export const Data = {
   startFlags: new Map<string, Set<string>>(),    // tag -> flags and modifiers it has at the start ("has_country_flag=x"), from history/countries
   startGlobalFlags: new Set<string>(),           // global flags set at the start ("has_global_flag=x"), from history/countries
   missionIndex: new Map<string, Mission>(),      // mission name
+  eventTargets: new Map<string, TagOrigins>(),   // global event target -> the tags that save it (and what they were)
   imageCache: new Map<string, Promise<HTMLCanvasElement | null>>(),
   loadTime: 0,
   sprite,
@@ -202,11 +203,83 @@ async function loadSprites(progress: Progress) {
   progress(`Sprites: ${Data.sprites.size}`);
 }
 
+// ---- global event targets ----
+// A mission potential can ask for `tag = event_target:X` where X is a global event target some
+// script saves. Find who saves it: the `tag` / `was_tag` in the limits around each
+// save_global_event_target_as, or, after a `change_tag = Y` earlier in the same effect, Y formed
+// from those tags. A save with no such condition around it (a debug event, say) tells us nothing.
+function mergeOrigins(into: TagOrigins, tag: string, origins: Set<string> | null) {
+  if (into.get(tag) === null) {
+    return;
+  }
+  if (!origins) {
+    into.set(tag, null);
+    return;
+  }
+  const set = into.get(tag) || new Set();
+  origins.forEach(origin => set.add(origin));
+  into.set(tag, set);
+}
+
+function noteTargetSaves(text: string, path: string) {
+  if (!text.includes('save_global_event_target_as')) {
+    return;
+  }
+  let ast: Block;
+  try { ast = PDX.parse(text); } catch (error) { console.warn('parse', path, error); return; }
+  // the tag / was_tag a limit asks for, inside AND and OR but not NOT / NOR
+  const limitTags = (block: Block, out: Set<string>) => {
+    for (const node of block) {
+      if ((node.key === 'tag' || node.key === 'was_tag') && typeof node.value === 'string') {
+        out.add(node.value);
+      }
+      else if ((node.key === 'OR' || node.key === 'AND') && Array.isArray(node.value)) {
+        limitTags(node.value, out);
+      }
+    }
+  };
+  const walk = (block: Block, stack: { block: Block; index: number }[]) => {
+    block.forEach((node, index) => {
+      const path = [...stack, { block, index }];
+      if (node.key === 'save_global_event_target_as' && typeof node.value === 'string') {
+        const tags = new Set<string>();
+        let changedTo: string | null = null;
+        for (const { block: around, index: at } of [...path].reverse()) {
+          for (const sibling of around) {
+            if (sibling.key === 'limit' && Array.isArray(sibling.value)) {
+              limitTags(sibling.value, tags);
+            }
+          }
+          if (changedTo == null) {
+            const change = around.slice(0, at).reverse().find(sibling => sibling.key === 'change_tag' && typeof sibling.value === 'string');
+            changedTo = change ? change.value as string : null;
+          }
+        }
+        if (!tags.size && !changedTo) {
+          return;
+        }
+        const out = Data.eventTargets.get(node.value) ?? Data.eventTargets.set(node.value, new Map()).get(node.value)!;
+        if (changedTo) {
+          mergeOrigins(out, changedTo, tags.size ? tags : null);
+        }
+        else {
+          tags.forEach(tag => mergeOrigins(out, tag, null));
+        }
+      }
+      else if (Array.isArray(node.value)) {
+        walk(node.value, path);
+      }
+    });
+  };
+  walk(ast, []);
+}
+
 // Store raw text of each top-level definition so scripted effects can be re-parsed with arguments
 async function loadScripted(dir: string, target: Map<string, ScriptedDef>) {
   target.clear();
   for (const file of await layered(dir, '.txt')) {
     const text = await readText(file.fs, file.path);
+    noteTargetSaves(text, file.path);
     let ast;
     try { ast = PDX.parse(text); } catch (error) { console.warn('parse', file.path, error); continue; }
     for (const node of ast) {
@@ -221,7 +294,9 @@ async function loadModifiers() {
   Data.modifiers.clear();
   for (const dir of ['common/event_modifiers', 'common/province_triggered_modifiers', 'common/triggered_modifiers']) {
     for (const file of await layered(dir, '.txt')) {
-      const ast = PDX.parse(await readText(file.fs, file.path));
+      const text = await readText(file.fs, file.path);
+      noteTargetSaves(text, file.path);
+      const ast = PDX.parse(text);
       for (const node of ast) {
         if (Array.isArray(node.value)) {
           Data.modifiers.set(node.key, node.value);
@@ -405,6 +480,7 @@ async function loadEvents(progress: Progress) {
     const batch = files.slice(i, i + BATCH_SIZE);
     const texts = await Promise.all(batch.map(file => readText(file.fs, file.path)));
     texts.forEach((text, index) => {
+      noteTargetSaves(text, batch[index].path);
       // light scan: id = X ... title = Y (title normally follows id within a few lines)
       const re = /\bid\s*=\s*"?([\w.-]+)"?/g;
       let match: RegExpExecArray | null;
@@ -502,17 +578,10 @@ function parseMissionFile(text: string) {
 type StrNode = KeyNode & { value: string };
 function extractTagOrigins(block: MaybeBlock) {
   const out: TagOrigins = new Map();
-  const always = (tag: string) => out.set(tag, null);
-  const fromOrigin = (tag: string, origins: string[]) => {
-    if (out.has(tag) && out.get(tag) === null) {
-      return;
-    }
-    const set = out.get(tag) || new Set();
-    for (const origin of origins) {
-      set.add(origin);
-    }
-    out.set(tag, set);
-  };
+  // `tag = event_target:X` means whoever saves X (see noteTargetSaves); kept as is when nobody does
+  const resolve = (tag: string): TagOrigins => (tag.startsWith('event_target:') && Data.eventTargets.get(tag.slice(13))) || new Map([[tag, null]]);
+  const always = (tag: string) => resolve(tag).forEach((origins, each) => mergeOrigins(out, each, origins));
+  const fromOrigin = (tag: string, origins: string[]) => resolve(tag).forEach((_, each) => mergeOrigins(out, each, new Set(origins)));
   const str = (node: PNode): node is StrNode => typeof node.value === 'string';
   function walk(block: Block, isAnd: boolean) {
     const tags = isAnd ? block.filter((node): node is StrNode => node.key === 'tag' && str(node)).map(node => node.value) : [];
@@ -551,6 +620,25 @@ function extractTagOrigins(block: MaybeBlock) {
   return out;
 }
 
+// The other places that save global event targets, which nothing else reads
+async function loadTargetSaves() {
+  for (const dir of ['decisions', 'common/on_actions']) {
+    for (const file of await layered(dir, '.txt')) {
+      noteTargetSaves(await readText(file.fs, file.path), file.path);
+    }
+  }
+}
+
+// Read the potentials again now that the event targets are known
+function resolveTargetTags() {
+  for (const file of Data.missionFiles) {
+    for (const seriesItem of file.series) {
+      seriesItem.tagOrigins = extractTagOrigins(seriesItem.potential);
+      seriesItem.potentialTags = [...seriesItem.tagOrigins.keys()];
+    }
+  }
+}
+
 async function loadMissions(progress: Progress) {
   Data.missionFiles = [];
   Data.missionIndex.clear();
@@ -558,6 +646,7 @@ async function loadMissions(progress: Progress) {
   let done = 0;
   for (const file of files) {
     const text = await readText(file.fs, file.path);
+    noteTargetSaves(text, file.path);
     let series: Series[] = [];
     let error: string | null = null;
     try { series = parseMissionFile(text); } catch (err) { error = String(err); }
@@ -644,6 +733,7 @@ function texture(tex: string) {
 async function load(modFS: AppFS | null, vanillaFS: AppFS | null, progress: Progress = () => {}) {
   Data.mod = modFS; Data.vanilla = vanillaFS;
   Data.imageCache.clear();
+  Data.eventTargets.clear();
   const t0 = performance.now();
   progress('Reading mod descriptor');
   await readModDescriptor();
@@ -663,6 +753,9 @@ async function load(modFS: AppFS | null, vanillaFS: AppFS | null, progress: Prog
   await loadCultures(progress);
   await loadLocalisation(progress);
   await loadEvents(progress);
+  progress('Event targets');
+  await loadTargetSaves();
+  resolveTargetTags();
   Data.loadTime = Math.round(performance.now() - t0);
   progress(`Loaded in ${(Data.loadTime / 1000).toFixed(1)}s`);
 }

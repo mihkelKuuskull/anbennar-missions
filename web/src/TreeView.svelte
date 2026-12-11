@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Data, type Mission, type Series } from './lib/data';
   import { iconSpriteName, type Chrome } from './lib/img/sprites';
-  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces } from './lib/missions';
+  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces, seriesRows, type Branch } from './lib/missions';
   import { Loc } from './lib/localisation';
   import Sprite from './Sprite.svelte';
 
@@ -22,6 +22,10 @@
     /** whether it has series that don't depend on the origin */
     hasBase?: boolean;
     onorigin: (origin: string | null) => void;
+    /** the ways the tree can turn out later (beside the one it starts with), and the one picked */
+    branches?: Branch[];
+    branch?: string | null;
+    onbranch: (key: string | null) => void;
     onselect: (name: string) => void;
     onclear: () => void;
     ontip: (html: string, event: MouseEvent) => void;
@@ -29,7 +33,7 @@
     onhidetip: () => void;
   }
   let { tag, series, shown, selected, zoom, chrome, origins = [], origin = null, hasBase = false, onorigin,
-    onselect, onclear, ontip, onmovetip, onhidetip }: Props = $props();
+    branches = [], branch = null, onbranch, onselect, onclear, ontip, onmovetip, onhidetip }: Props = $props();
 
   /** A mission's cell, at its top-left corner */
   interface Item { mission: Mission; x: number; y: number }
@@ -53,11 +57,12 @@
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
       const rows = used.get(entry.slot) || new Set();
       used.set(entry.slot, rows);
-      const collides = entry.missions.some(mission => rows.has(mission.position));
-      const shift = collides ? Math.max(...rows) - Math.min(...entry.missions.map(mission => mission.position)) + 1 : 0;
+      const placed = seriesRows(entry);
+      const collides = placed.some(({ row }) => rows.has(row));
+      const shift = collides ? Math.max(...rows) - placed[0].row + 1 : 0;
       const x = PAD + (entry.slot - 1) * CELL_W + (CELL_W - 103) / 2;
-      for (const mission of entry.missions) {
-        const row = mission.position + shift;
+      for (const { mission, row: own } of placed) {
+        const row = own + shift;
         rows.add(row);
         items.push({ mission, x, y: HEAD_H + (row - 1) * CELL_H + 10 });
       }
@@ -73,11 +78,14 @@
     return { items, width: PAD * 2 + maxSlot * CELL_W, height: HEAD_H + top + maxRow * CELL_H + 20 };
   }
 
-  // Like the game, every arrow gets its own exit point under the source and entry point above
-  // the target, spread left to right in the order of where the other end is, so arrows that
-  // share a mission sit side by side instead of merging. The bend is mid-way through the gap
-  // above the target.
-  const MID = 51.5, PORT = 12;
+  // Like the game, an arrow leaves and enters a mission by the side its other end is on: the
+  // middle for one in the same column, left of it for one in a column to the left, right of it
+  // for one to the right - even when it's the mission's only arrow. Entry points sit further out
+  // than exit points, so an arrow coming in from the side never runs along one going out from the
+  // mission next to it. Arrows on the same side share the point, like the game, so they run
+  // together and split where they turn off. The bend is mid-way
+  // through the gap above the target.
+  const MID = 51.5, PORT = 12, OUT_SIDE = 15, IN_SIDE = 26;
   const spread = (index: number, count: number) => (index - (count - 1) / 2) * PORT;
   function routeArrows(items: Item[], byName: Map<string, Item>) {
     const list = items.flatMap(it => it.mission.required.filter(name => byName.has(name))
@@ -88,22 +96,25 @@
       (outs.get(edge.from) || outs.set(edge.from, []).get(edge.from)!).push(edge);
       (ins.get(edge.to) || ins.set(edge.to, []).get(edge.to)!).push(edge);
     }
-    // An arrow straight down its own column takes the middle port, so it stays a straight line
-    // and the others fan out to its left and right instead of jogging across it.
-    const ports = (es: Edge[], own: (edge: Edge) => Item, other: (edge: Edge) => Item) => {
-      const straight = es.findIndex(edge => other(edge).x === own(edge).x);
-      es.forEach((edge, i) => { edge.port = straight < 0 ? spread(i, es.length) : (i - straight) * PORT; });
+    // `es` is sorted left to right by the other end
+    const ports = (es: Edge[], own: (edge: Edge) => Item, other: (edge: Edge) => Item, side: number) => {
+      const left = es.filter(edge => other(edge).x < own(edge).x);
+      const straight = es.filter(edge => other(edge).x === own(edge).x);
+      const right = es.filter(edge => other(edge).x > own(edge).x);
+      straight.forEach((edge, i) => { edge.port = spread(i, straight.length); });
+      left.forEach(edge => { edge.port = -side; });
+      right.forEach(edge => { edge.port = side; });
     };
     for (const es of outs.values()) {
       es.sort((left, right) => left.target.x - right.target.x || left.target.y - right.target.y);
-      ports(es, edge => edge.source, edge => edge.target);
+      ports(es, edge => edge.source, edge => edge.target, OUT_SIDE);
       for (const edge of es) {
         edge.x1 = edge.source.x + MID + edge.port;
       }
     }
     for (const es of ins.values()) {
       es.sort((left, right) => left.source.x - right.source.x || left.source.y - right.source.y);
-      ports(es, edge => edge.target, edge => edge.source);
+      ports(es, edge => edge.target, edge => edge.source, IN_SIDE);
       for (const edge of es) {
         edge.x2 = edge.target.x + MID + edge.port;
       }
@@ -154,6 +165,7 @@
     });
   }
 
+  const picked = $derived(branches.find(entry => entry.key === branch));
   const tree = $derived(layout(series));
   const byName = $derived(new Map(tree.items.map(it => [it.mission.name, it])));
   const arrows = $derived(routeArrows(tree.items, byName));
@@ -266,6 +278,15 @@
       {/if}
       {#if artificeTip}
         <span class="chip artifice" title={artificeTip}>Artificery</span>
+      {/if}
+      {#if branches.length}
+        <label class="branches" title="Like the game, the tree shows the missions the country starts with. Some are replaced later, after an event or a choice: pick which way it went.">
+          Branch
+          <select value={branch ?? ''} title={picked ? `${picked.label}\n\n${picked.conditions.join('\n')}` : null} onchange={event => onbranch(event.currentTarget.value || null)}>
+            <option value="">At the start</option>
+            {#each branches as entry (entry.key)}<option value={entry.key} title={entry.conditions.join('\n')}>{entry.label}</option>{/each}
+          </select>
+        </label>
       {/if}
       {#if origins.length}
         <label class="origin" title="Formed nations keep some missions of the country they were formed from">

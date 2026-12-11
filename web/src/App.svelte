@@ -8,7 +8,7 @@
   import { Data } from './lib/data';
   import { Describe } from './lib/describe';
   import { clearSprites, loadChrome } from './lib/img/sprites';
-  import { buildCountryIndex, seriesFor, defaultOrigin } from './lib/missions';
+  import { buildCountryIndex, seriesFor, defaultOrigin, branchesFor } from './lib/missions';
   import Sidebar from './Sidebar.svelte';
   import TreeView from './TreeView.svelte';
   import Details from './Details.svelte';
@@ -45,7 +45,26 @@
     }
     return country.origins.includes(picked) ? picked : defaultOrigin(country);
   });
-  const series = $derived(seriesFor(country, origin));
+  // Picked branch per country (tag -> Branch key; none: the tree it starts with); remembered
+  let branchPicks = $state<Record<string, string>>(JSON.parse(localStorage.getItem('emv-branch') || '{}'));
+  const branches = $derived(branchesFor(country, origin).branches);
+  const branch = $derived(view && branches.some(entry => entry.key === branchPicks[view!]) ? branchPicks[view] : null);
+  function pickBranch(key: string | null) {
+    if (!view) {
+      return;
+    }
+    if (key) {
+      branchPicks[view] = key;
+    }
+    else {
+      delete branchPicks[view];
+    }
+    localStorage.setItem('emv-branch', JSON.stringify(branchPicks));
+    if (selected && !shown.has(selected)) {
+      selected = null;
+    }
+  }
+  const series = $derived(seriesFor(country, origin, branch));
   const shown = $derived(new Set(series.flatMap(entry => entry.missions.map(mission => mission.name))));
   // `countries` is read so a reload picks up the new mission objects
   const selectedMission = $derived.by(() => { void countries; return selected ? Data.missionIndex.get(selected) : null; });
@@ -158,7 +177,7 @@
   }
 
   // Follow a link to a mission: switch to a country whose tree contains it
-  function jumpToMission(name: string) {
+  async function jumpToMission(name: string) {
     if (!shown.has(name)) {
       const mission = Data.missionIndex.get(name);
       if (!mission) {
@@ -175,6 +194,14 @@
       const origins = mission.series.tagOrigins.get(tag);
       if (origins && !(origin && origins.has(origin))) {
         pickOrigin([...origins][0]);
+      }
+      // still not there: it's in a branch, so switch to the first branch that has it
+      await tick();
+      if (!shown.has(name)) {
+        const found = branches.find(entry => entry.series.includes(mission.series));
+        if (found) {
+          pickBranch(found.key);
+        }
       }
     }
     void select(name, true);
@@ -280,6 +307,7 @@
   <Sidebar bind:this={sidebar} {countries} active={view} onpick={showCountry} />
   <TreeView tag={view} {series} {shown} {selected} {zoom} {chrome}
     origins={country?.origins ?? []} {origin} hasBase={!!country?.entries.some(entry => !entry.origins)} onorigin={pickOrigin}
+    {branches} {branch} onbranch={pickBranch}
     onselect={name => select(name)} onclear={clearSelection}
     ontip={(html, event) => { tip = { html, x: event.clientX, y: event.clientY }; }}
     onmovetip={moveTip}

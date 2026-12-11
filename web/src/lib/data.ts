@@ -72,6 +72,8 @@ export const Data = {
   reformTiers: new Map<string, number>(),        // government reform -> tier (1-based), from the governments' reform_levels
   cultureGroups: new Map<string, string>(),      // culture -> its culture group
   primaryCultures: new Map<string, string>(),    // tag -> primary culture at the game's start, from history/countries
+  startFlags: new Map<string, Set<string>>(),    // tag -> flags and modifiers it has at the start ("has_country_flag=x"), from history/countries
+  startGlobalFlags: new Set<string>(),           // global flags set at the start ("has_global_flag=x"), from history/countries
   missionIndex: new Map<string, Mission>(),      // mission name
   imageCache: new Map<string, Promise<HTMLCanvasElement | null>>(),
   loadTime: 0,
@@ -309,6 +311,10 @@ async function loadMapKeys() {
   }
 }
 
+// history effects that set or clear a flag, and the condition that then holds ("has_country_flag=x")
+const FLAG_SETTERS: Record<string, string> = { set_country_flag: 'has_country_flag', set_global_flag: 'has_global_flag', set_ruler_flag: 'has_ruler_flag' };
+const FLAG_CLEARERS: Record<string, string> = { clr_country_flag: 'has_country_flag', clr_ruler_flag: 'has_ruler_flag' };
+
 // Keys inside a culture group that are not cultures
 const GROUP_KEYS = new Set(['graphical_culture', 'second_graphical_culture', 'male_names', 'female_names', 'dynasty_names']);
 // The game's start date: history entries dated up to it already apply
@@ -339,6 +345,8 @@ async function loadCultures(progress: Progress) {
     }
   }
   Data.primaryCultures.clear();
+  Data.startFlags.clear();
+  Data.startGlobalFlags.clear();
   const files = await layered('history/countries', '.txt');
   const BATCH_SIZE = 32;
   for (let i = 0; i < files.length; i += BATCH_SIZE) {
@@ -350,13 +358,37 @@ async function loadCultures(progress: Progress) {
       try { ast = PDX.parse(text); } catch (error) { console.warn('parse', batch[index].path, error); return; }
       // the start value, then any dated change up to the start date, in file order
       let culture = PDX.get(ast, 'primary_culture');
+      const flags = new Set<string>();
+      const readFlags = (block: Block) => {
+        for (const node of block) {
+          if (typeof node.value === 'string' && FLAG_SETTERS[node.key]) {
+            const literal = FLAG_SETTERS[node.key] + '=' + node.value;
+            const global = node.key === 'set_global_flag';
+            (global ? Data.startGlobalFlags : flags).add(literal);
+          }
+          else if (typeof node.value === 'string' && FLAG_CLEARERS[node.key]) {
+            flags.delete(FLAG_CLEARERS[node.key] + '=' + node.value);
+          }
+          else if (node.key === 'add_country_modifier' && Array.isArray(node.value)) {
+            const name = PDX.get(node.value, 'name');
+            if (typeof name === 'string') {
+              flags.add('has_country_modifier=' + name);
+            }
+          }
+        }
+      };
+      readFlags(ast);
       for (const node of ast) {
         if (Array.isArray(node.value) && isBeforeStart(node.key)) {
           culture = PDX.get(node.value, 'primary_culture') ?? culture;
+          readFlags(node.value);
         }
       }
       if (typeof culture === 'string') {
         Data.primaryCultures.set(tag, culture);
+      }
+      if (flags.size) {
+        Data.startFlags.set(tag, flags);
       }
     });
     progress(`Country history ${Math.min(i + BATCH_SIZE, files.length)}/${files.length}`);

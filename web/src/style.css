@@ -61,6 +61,9 @@ code { font-family: Consolas, monospace; font-size: 12px; background: #0006; pad
 #treeHeader .chip.race { border-color: #3f7a5a; color: #a8e0bf; }
 #treeHeader .chip.artifice { border-color: #8a6a3a; color: #f0c88a; }
 #treeHeader .origin { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
+#treeHeader .branches { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
+#treeHeader .branches select { max-width: 260px; text-overflow: ellipsis; }
+#treeHeader .branches + .origin { margin-left: 0; }
 #treeScroll { flex: 1; overflow: auto; position: relative;
   background: radial-gradient(ellipse at top, #36424c 0%, #252d35 55%, #1b2128 100%); }
 #welcome { max-width: 640px; margin: 60px auto; padding: 24px 30px; background: #0004; border: 1px solid var(--line); border-radius: 8px; }

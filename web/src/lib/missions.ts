@@ -2,11 +2,11 @@
 import { Data, type Mission, type Series } from './data';
 import { Loc } from './localisation';
 import { Describe, type Mode } from './describe';
-import type { MaybeBlock } from './parser';
+import type { MaybeBlock, PNode } from './parser';
 
 /** One series a country can have, and the tags it must have been formed from (null: always) */
 export interface CountryEntry { series: Series; origins: Set<string> | null }
-export interface Country { entries: CountryEntry[]; origins: string[] }
+export interface Country { tag: string; entries: CountryEntry[]; origins: string[] }
 export type CountryIndex = Map<string, Country>;
 
 /**
@@ -20,7 +20,7 @@ export function buildCountryIndex() {
     for (const series of file.series) {
       for (const [tag, origins] of series.tagOrigins) {
         if (!index.has(tag)) {
-          index.set(tag, { entries: [], origins: [] });
+          index.set(tag, { tag, entries: [], origins: [] });
         }
         index.get(tag)!.entries.push({ series: series, origins });
       }
@@ -33,9 +33,176 @@ export function buildCountryIndex() {
   return index;
 }
 
-/** The series a country has when it was `origin` (null: none of its listed origins). */
-export const seriesFor = (country: Country | null | undefined, origin: string | null) =>
+const originSeries = (country: Country | null | undefined, origin: string | null) =>
   country ? country.entries.filter(entry => !entry.origins || (origin != null && entry.origins.has(origin))).map(entry => entry.series) : [];
+
+/**
+ * The series a country has when it was `origin` (null: none of its listed origins), on `branch`
+ * (a Branch key; null or unknown: the series it starts with).
+ */
+export const seriesFor = (country: Country | null | undefined, origin: string | null, branch: string | null = null) => {
+  const { base, branches } = branchesFor(country, origin);
+  return branches.find(entry => entry.key === branch)?.series ?? base;
+};
+
+// The simple `key = value` conditions a potential asks for (yes) and rules out (no), at its top
+// level, inside AND, and as the children of NOT (which is a NOR); and its ORs made of only such
+// conditions (anyOf: one of each list must hold).
+function potentialLiterals(potential: MaybeBlock) {
+  const yes = new Set<string>(), no = new Set<string>(), anyOf: string[][] = [];
+  const simple = (node: PNode) => typeof node.value === 'string' && node.op === '=';
+  const walk = (block: MaybeBlock, negated: boolean) => {
+    if (!Array.isArray(block)) {
+      return;
+    }
+    for (const node of block) {
+      if (simple(node)) {
+        (negated ? no : yes).add(node.key + '=' + (node.value as string));
+      }
+      else if (Array.isArray(node.value) && node.key === 'AND' && !negated) {
+        walk(node.value, false);
+      }
+      else if (Array.isArray(node.value) && node.key === 'NOT' && !negated) {
+        walk(node.value, true);
+      }
+      else if (Array.isArray(node.value) && node.key === 'OR' && !negated && node.value.length && node.value.every(simple)) {
+        anyOf.push(node.value.map(child => child.key + '=' + (child.value as string)));
+      }
+    }
+  };
+  walk(potential, false);
+  return { yes, no, anyOf };
+}
+
+// Conditions that don't hold when the game starts unless the country's history sets them: an
+// event, a choice or a mission sets them later, so a series that needs one is a later branch.
+const LATER = new Set(['has_country_flag', 'has_global_flag', 'has_ruler_flag', 'has_country_modifier', 'has_ruler_modifier',
+  'has_disaster', 'is_incident_happened']);
+const holdsAtStart = (tag: string | undefined, literal: string) =>
+  Data.startGlobalFlags.has(literal) || (tag != null && !!Data.startFlags.get(tag)?.has(literal));
+
+/** One way a country's tree can turn out: the conditions it takes (key) and the series it then has */
+export interface Branch { key: string; label: string; conditions: string[]; series: Series[] }
+
+/**
+ * A series' missions in order, each on the row of its position, but like the game, below the one
+ * before it: a mission whose position is already taken (two at position 1, say) goes on the next
+ * row, and the ones after it move down with it.
+ */
+export function seriesRows(entry: Series) {
+  let last = 0;
+  return entry.missions.map((mission, i) => ({ mission, i }))
+    .sort((left, right) => left.mission.position - right.mission.position || left.i - right.i)
+    .map(({ mission }) => ({ mission, row: last = Math.max(mission.position, last + 1) }));
+}
+
+const overlap = (left: Series, right: Series) => left.slot === right.slot
+  && seriesRows(left).some(({ row }) => seriesRows(right).some(other => other.row === row));
+const collisions = (series: Series[]) => series.reduce((sum, entry, i) => sum + series.slice(i + 1).filter(other => overlap(entry, other)).length, 0);
+// most branches take one or two conditions; past this the subsets get too many to try
+const MAX_CONDITIONS = 3;
+// country -> origin -> its branches (a reload builds new country objects)
+const branchCache = new WeakMap<Country, Map<string | null, { base: Series[]; branches: Branch[] }>>();
+
+/**
+ * The ways a country's tree changes as it plays. A series that needs a condition that doesn't hold
+ * at the start (a flag, modifier, disaster or incident the country's history doesn't give it), or
+ * one that an overlapping series in its cells rules out, belongs to a later branch. `base` is the
+ * tree at the start; each branch flips some of those conditions and lists the series the country
+ * has then. Conditions that series need together make one choice, and a branch changes one choice
+ * at a time. Picks that change nothing, or that put two alternatives on the same cells (two rival
+ * choices at once), aren't branches.
+ */
+export function branchesFor(country: Country | null | undefined, origin: string | null) {
+  const byOrigin = country && (branchCache.get(country) ?? branchCache.set(country, new Map()).get(country)!);
+  const cached = byOrigin?.get(origin);
+  if (cached) {
+    return cached;
+  }
+  const all = originSeries(country, origin);
+  const literals = new Map(all.map(entry => [entry, potentialLiterals(entry.potential)]));
+  const needed = (entry: Series) => [...literals.get(entry)!.yes, ...literals.get(entry)!.anyOf.flat()];
+  const deciding = new Set<string>();
+  for (const entry of all) {
+    for (const literal of needed(entry)) {
+      if (LATER.has(literal.split('=')[0])) {
+        deciding.add(literal);
+      }
+    }
+  }
+  for (const left of all) {
+    for (const right of all) {
+      if (left !== right && overlap(left, right)) {
+        for (const literal of literals.get(left)!.yes) {
+          if (literals.get(right)!.no.has(literal)) {
+            deciding.add(literal);
+          }
+        }
+      }
+    }
+  }
+  // what a condition is at the start, and what it is once a branch flips it
+  const start = new Map([...deciding].map(literal => [literal, holdsAtStart(country?.tag, literal)]));
+  // choices: conditions a series needs together are one choice
+  const parent = new Map([...deciding].map(literal => [literal, literal]));
+  const root = (literal: string): string => parent.get(literal) === literal ? literal : root(parent.get(literal)!);
+  for (const entry of all) {
+    const own = needed(entry).filter(literal => deciding.has(literal));
+    for (const literal of own.slice(1)) {
+      parent.set(root(literal), root(own[0]));
+    }
+  }
+  const choices = new Map<string, string[]>();
+  for (const literal of [...deciding].sort()) {
+    (choices.get(root(literal)) ?? choices.set(root(literal), []).get(root(literal))!).push(literal);
+  }
+  const pick = (taken: Set<string>) => {
+    const holds = (literal: string) => !deciding.has(literal) || start.get(literal) !== taken.has(literal);
+    return all.filter(entry => {
+      const { yes, no, anyOf } = literals.get(entry)!;
+      return [...yes].every(holds)
+        && ![...no].some(literal => deciding.has(literal) && holds(literal))
+        && anyOf.every(options => options.some(holds));
+    });
+  };
+  const base = pick(new Set());
+  const baseCollisions = collisions(base);
+  const seen = new Set([base.map(entry => all.indexOf(entry)).join(',')]);
+  const branches: Branch[] = [];
+  // one choice at a time, the others as they start; smallest subsets first, so each tree is
+  // reached by the fewest conditions that give it
+  const subsets = (conditions: string[], size: number, from = 0): string[][] => size === 0 ? [[]]
+    : conditions.slice(from).flatMap((literal, i) => subsets(conditions, size - 1, from + i + 1).map(rest => [literal, ...rest]));
+  const picks = [...choices.values()].flatMap(conditions => Array.from({ length: Math.min(MAX_CONDITIONS, conditions.length) },
+    (_, i) => subsets(conditions, i + 1)).flat());
+  for (const taken of picks) {
+    const series = pick(new Set(taken));
+    const id = series.map(entry => all.indexOf(entry)).join(',');
+    if (seen.has(id) || collisions(series) > baseCollisions) {
+      continue;
+    }
+    seen.add(id);
+    // named after what it adds, on top of the branch it builds on if there is one (the one with
+    // the most of its conditions)
+    const under = branches.filter(other => other.conditions.every(literal => taken.includes(literal)))
+      .reduce<Branch | null>((best, other) => !best || other.conditions.length > best.conditions.length ? other : best, null);
+    const from = under?.series ?? base;
+    const added = series.filter(entry => !from.includes(entry));
+    // each added series by its first mission
+    const titles = [...new Set(added.filter(entry => entry.missions.length)
+      .map(entry => missionTitle(entry.missions.reduce((first, mission) => mission.position < first.position ? mission : first))))];
+    const own = titles.length ? titles.slice(0, 2).join(' / ') + (titles.length > 2 ? ' …' : '') : 'Without ' + from.filter(entry => !series.includes(entry)).length + ' series';
+    branches.push({ key: taken.join('&'), label: under ? `${under.label} + ${own}` : own, conditions: taken, series });
+  }
+  // same label twice (e.g. two versions of one series): tell them apart by their conditions
+  const repeated = branches.filter(branch => branches.some(other => other !== branch && other.label === branch.label));
+  for (const branch of repeated) {
+    branch.label += ` (${branch.conditions.map(literal => literal.split('=')[1]).join(', ')})`;
+  }
+  const result = { base, branches };
+  byOrigin?.set(origin, result);
+  return result;
+}
 
 /** The origin to show when none was picked: the first one, so a formed nation isn't shown bare. */
 export const defaultOrigin = (country: Country | null | undefined) => country?.origins[0] ?? null;

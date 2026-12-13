@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "EU4 Mission Tree Viewer",
+  "productName": "Anbennar Mission Viewer",
   "version": "1.3.0",
   "identifier": "com.eu4missionviewer.app",
   "build": {
@@ -11,7 +11,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "EU4 Mission Tree Viewer",
+        "title": "Anbennar Mission Viewer",
         "width": 1400,
         "height": 900,
         "minWidth": 900,

@@ -304,7 +304,7 @@
   <div id="treeScroll" onclick={onbackgroundclick}>
     {#if !tag}
       <div id="welcome">
-        <h1>EU4 Mission Tree Viewer</h1>
+        <h1>Anbennar Mission Viewer</h1>
         <ol>
           <li>EU4 and Anbennar are found automatically through Steam (and the Paradox launcher's mod list). If not, open <b>Folders ▾</b> at the top and change the EU4 folder to your game install (e.g. <code>Steam/steamapps/common/Europa Universalis IV</code>).</li>
           <li>To view another mod, change the mod folder under <b>Folders ▾</b> to the mod's root folder (the one containing <code>missions</code>).</li>

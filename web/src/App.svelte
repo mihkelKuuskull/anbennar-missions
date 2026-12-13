@@ -264,7 +264,7 @@
 {#if !countries}
 <div id="startup">
   <div class="card">
-    <h1>EU4 Mission Tree Viewer</h1>
+    <h1>Anbennar Mission Viewer</h1>
     {@render folderRows()}
     <div class="startstatus" class:err={failed}>
       {#if busy}
@@ -285,7 +285,7 @@
 {:else}
 
 <header id="topbar">
-  <div class="brand">EU4 Mission Tree Viewer</div>
+  <div class="brand">Anbennar Mission Viewer</div>
   <div class="folders" bind:this={foldersEl}>
     <button class:open={foldersOpen} title="Show the EU4 and mod folders" onclick={() => { foldersOpen = !foldersOpen; }}>Folders ▾</button>
     {#if foldersOpen}

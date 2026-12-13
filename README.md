@@ -1,4 +1,4 @@
-# EU4 Mission Tree Viewer
+# Anbennar Mission Viewer
 
 A mission tree viewer for Europa Universalis IV mods, inspired by [mati-k/EMV](https://github.com/mati-k/EMV) but focused on one job:
 showing mission trees with **requirements and rewards written in plain English** instead of raw script.

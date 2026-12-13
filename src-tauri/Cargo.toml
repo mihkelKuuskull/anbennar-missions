@@ -1,7 +1,7 @@
 [package]
 name = "eu4-mission-viewer"
 version = "1.3.0"
-description = "EU4 Mission Tree Viewer"
+description = "Anbennar Mission Viewer"
 edition = "2021"
 
 [build-dependencies]

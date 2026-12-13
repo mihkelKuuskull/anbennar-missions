@@ -1,4 +1,4 @@
-// EU4 Mission Tree Viewer: native shell around the web viewer in ../web.
+// Anbennar Mission Viewer: native shell around the web viewer in ../web.
 // The webview asks Rust to list/read files inside the folders the user picked.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -162,5 +162,5 @@ fn main() {
             detect_anbennar
         ])
         .run(tauri::generate_context!())
-        .expect("error while running EU4 Mission Tree Viewer");
+        .expect("error while running Anbennar Mission Viewer");
 }

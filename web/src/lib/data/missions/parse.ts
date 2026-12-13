@@ -64,7 +64,6 @@ function parseMission(node: PNode, block: Block, text: string, series: Series, l
     required: Array.isArray(required) ? PDX.bareValues(required) : [],
     trigger: PDX.get(block, 'trigger'),
     effect: PDX.get(block, 'effect'),
-    highlight: PDX.get(block, 'provinces_to_highlight'),
     aiWeight: PDX.get(block, 'ai_weight'),
     completedBy: PDX.get(block, 'completed_by'),
     raw: text.slice(node.start, node.end),

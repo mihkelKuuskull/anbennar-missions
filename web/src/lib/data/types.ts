@@ -16,7 +16,6 @@ export interface Mission {
   required: string[];
   trigger: Value | undefined;
   effect: Value | undefined;
-  highlight: Value | undefined;
   aiWeight: Value | undefined;
   completedBy: Value | undefined;
   raw: string;

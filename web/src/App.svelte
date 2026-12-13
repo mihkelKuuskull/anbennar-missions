@@ -1,6 +1,6 @@
 <!-- The whole window: folder bar, country list, mission tree, details panel and tooltip. -->
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import { AppFS } from './lib/fs';
   import type { Chrome } from './lib/img/sprites';
   import type { CountryIndex } from './lib/missions';
@@ -167,44 +167,8 @@
     }
   }
 
-  async function select(name: string, scroll = false) {
+  function select(name: string) {
     selected = name;
-    if (!scroll) {
-      return;
-    }
-    await tick();
-    document.querySelector(`.mission[data-m="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
-  }
-
-  // Follow a link to a mission: switch to a country whose tree contains it
-  async function jumpToMission(name: string) {
-    if (!shown.has(name)) {
-      const mission = Data.missionIndex.get(name);
-      if (!mission) {
-        return;
-      }
-      // stay on this country if one of its origins has the mission, else go to one that has it
-      const tag = view && mission.series.tagOrigins.has(view) ? view : mission.series.potentialTags.find(candidate => countries?.has(candidate));
-      if (!tag) {
-        return;
-      }
-      if (tag !== view) {
-        showCountry(tag);
-      }
-      const origins = mission.series.tagOrigins.get(tag);
-      if (origins && !(origin && origins.has(origin))) {
-        pickOrigin([...origins][0]);
-      }
-      // still not there: it's in a branch, so switch to the first branch that has it
-      await tick();
-      if (!shown.has(name)) {
-        const found = branches.find(entry => entry.series.includes(mission.series));
-        if (found) {
-          pickBranch(found.key);
-        }
-      }
-    }
-    void select(name, true);
   }
 
   function clearSelection() {
@@ -313,7 +277,7 @@
     onmovetip={moveTip}
     onhidetip={() => { tip = null; }} />
   {#if selectedMission}
-    <Details mission={selectedMission} onjump={jumpToMission} onclose={clearSelection} />
+    <Details mission={selectedMission} onclose={clearSelection} />
   {/if}
 </main>
 

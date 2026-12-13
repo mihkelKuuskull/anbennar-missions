@@ -5,7 +5,7 @@
   import type { Chrome } from './lib/img/sprites';
   import type { CountryIndex } from './lib/missions';
   import type { Tip } from './Tooltip.svelte';
-  import { Data } from './lib/data';
+  import { Data, loadData } from './lib/data';
   import { Describe } from './lib/describe';
   import { clearSprites, loadChrome } from './lib/img/sprites';
   import { buildCountryIndex, seriesFor, defaultOrigin, branchesFor } from './lib/missions';
@@ -127,7 +127,7 @@
     failed = false;
     clearSprites();
     try {
-      await Data.load(modFS, vanillaFS, text => { status = text; });
+      await loadData(modFS, vanillaFS, text => { status = text; });
       chrome = await loadChrome();
       const index = buildCountryIndex();
       countries = index;

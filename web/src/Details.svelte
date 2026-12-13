@@ -1,6 +1,6 @@
 <!-- The pinned panel on the right for the selected mission. -->
 <script lang="ts">
-  import { Describe } from './lib/describe';
+  import { Loc } from './lib/localisation';
   import { hydrateIcons, iconSpriteName } from './lib/img/sprites';
   import { dependents, describeSection, missionDesc, missionTitleHTML } from './lib/missions';
   import type { Mission } from './lib/data';
@@ -25,7 +25,7 @@
   <div class="links">
     {#each names as name}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_missing_attribute -->
-      <a onclick={() => onjump(name)}>{@html Describe.missionTitle(name)}</a>
+      <a onclick={() => onjump(name)}>{@html Loc.missionTitle(name)}</a>
     {:else}
       <span class="dim">{empty}</span>
     {/each}

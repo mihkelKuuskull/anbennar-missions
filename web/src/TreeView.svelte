@@ -1,6 +1,7 @@
 <!-- The country header and its mission tree: columns of missions with arrows between them. -->
 <script lang="ts">
   import { Data, type Mission, type Series } from './lib/data';
+  import { texture } from './lib/img/textures';
   import { iconSpriteName, type Chrome } from './lib/img/sprites';
   import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces, seriesRows, type Branch } from './lib/missions';
   import { Loc } from './lib/localisation';
@@ -170,7 +171,7 @@
   const byName = $derived(new Map(tree.items.map(it => [it.mission.name, it])));
   const arrows = $derived(routeArrows(tree.items, byName));
   // `series` is read so a reload (new series objects) fetches the flag again
-  const flag = $derived.by(() => { void series; return Data.texture(`gfx/flags/${tag}.tga`).then(canvas => canvas ? canvas.toDataURL() : null); });
+  const flag = $derived.by(() => { void series; return texture(`gfx/flags/${tag}.tga`).then(canvas => canvas ? canvas.toDataURL() : null); });
   const scale = $derived((+zoom || 100) / 100);
 
   // the country's race(s) at the start, from its primary culture (Anbennar); `series` is read so a reload recomputes it

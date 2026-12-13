@@ -208,8 +208,8 @@ export function branchesFor(country: Country | null | undefined, origin: string 
 export const defaultOrigin = (country: Country | null | undefined) => country?.origins[0] ?? null;
 
 export const countryName = (tag: string) => Loc.plain(Loc.raw(tag) || tag);
-export const missionTitle = (mission: Mission) => Loc.plain(Loc.raw(mission.name + '_title') || Describe.humanize(mission.name));
-export const missionTitleHTML = (mission: Mission) => Loc.format(Loc.raw(mission.name + '_title') || Describe.humanize(mission.name));
+export const missionTitle = (mission: Mission) => Loc.plain(Loc.raw(mission.name + '_title') || Loc.humanize(mission.name));
+export const missionTitleHTML = (mission: Mission) => Loc.format(Loc.raw(mission.name + '_title') || Loc.humanize(mission.name));
 
 // ---------- races (Anbennar) ----------
 // A race is a scripted trigger culture_is_<race> with a <race>_administration modifier (the
@@ -413,7 +413,7 @@ export function describeSection(block: MaybeBlock, mode: Mode, scope: string) {
 
 export function missionDesc(mission: Mission) {
   const desc = Loc.raw(mission.name + '_desc');
-  return desc ? Loc.format(desc, { icon: Describe.icon }) : '';
+  return desc ? Loc.format(desc, { icon: Loc.icon }) : '';
 }
 
 /** Tooltip for a mission. part: null (everything), 'trigger' or 'effect'. isShown(name): is it in the visible tree? */
@@ -427,7 +427,7 @@ export function missionTooltip(mission: Mission, part: 'trigger' | 'effect' | nu
     }
     const ext = mission.required.filter(name => !isShown(name));
     if (ext.length) {
-      html += `<div class="tt-sec">Also requires</div><div>${ext.map(name => `<span class="y">${Describe.missionTitle(name)}</span>`).join(', ')}</div>`;
+      html += `<div class="tt-sec">Also requires</div><div>${ext.map(name => `<span class="y">${Loc.missionTitle(name)}</span>`).join(', ')}</div>`;
     }
   }
   if (!part || part === 'trigger') {

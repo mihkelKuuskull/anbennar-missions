@@ -1,5 +1,6 @@
 // Sprites as image URLs (decoded once and cached until the next load).
 import { Data } from '../data';
+import { sprite } from './textures';
 import { Loc } from '../localisation';
 
 const cache = new Map<string, Promise<string | null>>();
@@ -12,7 +13,7 @@ export function clearSprites() {
 export function spriteURL(name: string, frame = 0) {
   const key = name + '#' + frame;
   if (!cache.has(key)) {
-    cache.set(key, Data.sprite(name, frame).then(canvas => canvas ? canvas.toDataURL() : null));
+    cache.set(key, sprite(name, frame).then(canvas => canvas ? canvas.toDataURL() : null));
   }
   return cache.get(key)!;
 }

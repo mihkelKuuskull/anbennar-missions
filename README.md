@@ -46,10 +46,11 @@ It's a [Tauri](https://tauri.app) app: a small Rust program (`src-tauri/`) that 
 - `web/src/App.svelte`: the window: folder bar, wiring between the parts
 - `web/src/Sidebar.svelte`, `TreeView.svelte`, `Details.svelte`, `Tooltip.svelte`: country list, mission tree, details panel, hover tooltip
 - `web/src/lib/parser.ts`: Paradox script parser
-- `web/src/lib/describe.ts`: script → English
-- `web/src/lib/data.ts`: loads missions, localisation, sprites, scripted triggers/effects, modifiers, events
+- `web/src/lib/describe/`: script → English. `walk.ts` hands each node to the handlers in `handlers/`; simple keys are in `tables/`, block-shaped ones in `special/`
+- `web/src/lib/localisation/`: loads the English text and formats it; `names.ts` finds what the game calls a script key
+- `web/src/lib/data/`: loads the game and mod files. `index.ts` runs the loaders in `loaders/` and `missions/` into the `Data` store; `event-targets.ts` finds who saves each global event target
 - `web/src/lib/missions.ts`: country index, required/unlocked missions, tooltip text
-- `web/src/lib/img/images.ts`, `img/sprites.ts`: DDS/TGA decoding, sprites as image URLs
+- `web/src/lib/img/images.ts`, `img/textures.ts`, `img/sprites.ts`: DDS/TGA decoding, textures and sprites as canvases, sprites as image URLs
 - `web/src/lib/fs.ts`: asks the Rust side to list and read files
 - `src-tauri/src/main.rs`: desktop shell (file access, folder dialog, finding EU4 through Steam)
 

@@ -1,0 +1,14 @@
+/* App-wide styles: colors, reset and base elements. Component styles live in each .svelte file. */
+:root {
+  --bg: #15130f; --panel: #1e1b16; --panel2: #262119; --line: #3a3226; --text: #e8dfcc; --dim: #9a8f7a;
+  --gold: #d9b45a; --accent: #c9a24a; --green: #4fd14f; --red: #ff5a5a; --yellow: #ffbd00;
+  --cellW: 128px; --cellH: 150px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); padding: 5px 10px; border-radius: 4px; cursor: pointer; font: inherit; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: #5a4520; border-color: var(--accent); }
+code { font-family: Consolas, monospace; font-size: 12px; background: #0006; padding: 0 3px; border-radius: 3px; color: #d8c8a8; }
+.dim { color: var(--dim); }

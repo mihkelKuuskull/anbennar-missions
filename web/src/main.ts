@@ -1,5 +1,6 @@
 import { mount } from 'svelte';
-import './style.css';
+import './styles/global.css';
+import './styles/describe.css';
 import App from './App.svelte';
 
 mount(App, { target: document.body });

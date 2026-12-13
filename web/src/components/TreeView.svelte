@@ -1,10 +1,10 @@
 <!-- The country header and its mission tree: columns of missions with arrows between them. -->
 <script lang="ts">
-  import { Data, type Mission, type Series } from './lib/data';
-  import { texture } from './lib/img/textures';
-  import { iconSpriteName, type Chrome } from './lib/img/sprites';
-  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces, seriesRows, type Branch } from './lib/missions';
-  import { Loc } from './lib/localisation';
+  import { Data, type Mission, type Series } from '../lib/data';
+  import { texture } from '../lib/img/textures';
+  import { iconSpriteName, type Chrome } from '../lib/img/sprites';
+  import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces, seriesRows, type Branch } from '../lib/missions';
+  import { Loc } from '../lib/localisation';
   import Sprite from './Sprite.svelte';
 
   interface Props {
@@ -257,10 +257,10 @@
   }
 </script>
 
-<section id="main">
-  <div id="treeHeader">
+<section class="main">
+  <div class="header">
     {#if tag}
-      <span id="flag">{#await flag then url}{#if url}<img src={url} alt="" style="height: 28px">{/if}{/await}</span>
+      <span>{#await flag then url}{#if url}<img src={url} alt="" style="height: 28px">{/if}{/await}</span>
       <h2>{countryName(tag)}</h2>
       <span class="dim">{tag}</span>
       {#if races}
@@ -301,9 +301,9 @@
     {/if}
   </div>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div id="treeScroll" onclick={onbackgroundclick}>
+  <div class="scroll" onclick={onbackgroundclick}>
     {#if !tag}
-      <div id="welcome">
+      <div class="welcome">
         <h1>Anbennar Mission Viewer</h1>
         <ol>
           <li>EU4 and Anbennar are found automatically through Steam (and the Paradox launcher's mod list). If not, open <b>Folders ▾</b> at the top and change the EU4 folder to your game install (e.g. <code>Steam/steamapps/common/Europa Universalis IV</code>).</li>
@@ -313,9 +313,9 @@
         <p>Hover a mission to read its requirements and rewards in plain English. Click it to pin the details on the right. Folders are remembered for next time.</p>
       </div>
     {:else}
-      <div id="tree" style:width="{tree.width}px" style:height="{tree.height}px" style:transform="scale({scale})"
+      <div class="tree" style:width="{tree.width}px" style:height="{tree.height}px" style:transform="scale({scale})"
         style:margin-right="{tree.width * (scale - 1)}px" style:margin-bottom="{tree.height * (scale - 1)}px">
-        <svg id="arrows" width={tree.width} height={tree.height}>
+        <svg class="arrows" width={tree.width} height={tree.height}>
           <defs>
             <marker id="ah" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="9" refY="5" orient="auto">
               <path d="M0,0 L10,5 L0,10 z" fill="context-stroke" stroke="#0009" stroke-width="1" />
@@ -325,7 +325,7 @@
           {#each arrows as arrow}<path marker-end="url(#ah)" d={arrow.path} class={arrowClass(arrow)} />{/each}
         </svg>
         <!-- svelte-ignore a11y_mouse_events_have_key_events, a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div id="cells" {onmouseover} {onmouseout} {onclick} onmousemove={event => onmovetip(event)}>
+        <div {onmouseover} {onmouseout} {onclick} onmousemove={event => onmovetip(event)}>
           {#each tree.items as it}
             {@const mission = it.mission}
             {@const ext = mission.required.filter(name => !byName.has(name)).length}
@@ -345,3 +345,50 @@
     {/if}
   </div>
 </section>
+
+<style>
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .header { padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; min-height: 40px; }
+  .header h2 { margin: 0; font-size: 16px; color: var(--gold); }
+  .header select { background: #0005; color: var(--text); border: 1px solid var(--line); padding: 3px; border-radius: 4px; }
+  .needs { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 13px; }
+  .chip { padding: 1px 7px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); background: #0005; cursor: default; white-space: nowrap; }
+  .chip b { margin-left: 4px; color: var(--gold); }
+  .chip.school { border-color: #5b4b8a; color: #cdbdf5; }
+  .chip.race { border-color: #3f7a5a; color: #a8e0bf; }
+  .chip.artifice { border-color: #8a6a3a; color: #f0c88a; }
+  .origin { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
+  .branches { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
+  .branches select { max-width: 260px; text-overflow: ellipsis; }
+  .branches + .origin { margin-left: 0; }
+  .scroll { flex: 1; overflow: auto; position: relative;
+    background: radial-gradient(ellipse at top, #36424c 0%, #252d35 55%, #1b2128 100%); }
+  .welcome { max-width: 640px; margin: 60px auto; padding: 24px 30px; background: #0004; border: 1px solid var(--line); border-radius: 8px; }
+  .welcome h1 { color: var(--gold); margin-top: 0; }
+  .welcome li { margin: 6px 0; }
+
+  .tree { position: relative; transform-origin: 0 0; }
+  .arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  /* each arrow is drawn twice: a dark outline (.edge) under the bronze line, like the game */
+  .arrows path { fill: none; stroke: #b48d55; stroke-width: 3; stroke-linejoin: round; }
+  .arrows path.edge { stroke: #0009; stroke-width: 5.5; }
+  .arrows path.hl-up:not(.edge) { stroke: #ffcc44; }
+  .arrows path.hl-down:not(.edge) { stroke: #6ad16a; }
+  .arrows path.dim { opacity: .2; }
+
+  .mission { position: absolute; width: 103px; height: 123px; cursor: pointer; transition: filter .12s, transform .12s; }
+  /* the icon is drawn by <Sprite>, so it's outside this component's scope */
+  .mission :global(.icon) { position: absolute; left: 22px; top: 20px; width: 59px; height: 63px; }
+  .frame { position: absolute; left: 0; top: 0; width: 103px; height: 123px; }
+  .trig { position: absolute; left: 0; top: 7px; width: 33px; height: 33px; }
+  .eff { position: absolute; left: 70px; top: 7px; width: 33px; height: 33px; }
+  .title { position: absolute; left: 4px; top: 84px; width: 96px; height: 38px; display: flex; align-items: center; justify-content: center;
+    text-align: center; font: 600 11.5px/1.1 "Palatino Linotype", "Book Antiqua", Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 3px #000; overflow: hidden; }
+  .mission.noframe { background: linear-gradient(#3a3020, #241d13); border: 2px solid #7a6235; border-radius: 6px; }
+  .mission:hover { filter: brightness(1.2); transform: scale(1.04); z-index: 3; }
+  .mission.selected { filter: drop-shadow(0 0 6px #ffd24a) drop-shadow(0 0 3px #ffd24a); z-index: 2; }
+  .mission.anc { filter: drop-shadow(0 0 5px #ffcc44); }
+  .mission.desc { filter: drop-shadow(0 0 5px #5fd75f); }
+  .mission.faded { opacity: .35; }
+  .ext { position: absolute; right: -6px; bottom: 18px; background: #6b3a12; color: #ffd; font-size: 10px; border-radius: 8px; padding: 0 5px; border: 1px solid #c08040; }
+</style>

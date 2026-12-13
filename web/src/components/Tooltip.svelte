@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-  import { hydrateIcons } from './lib/img/sprites';
+  import { hydrateIcons } from '../lib/img/sprites';
 
   let { tip }: { tip: Tip | null } = $props();
   let el = $state<HTMLElement>();
@@ -45,5 +45,12 @@
 </script>
 
 {#if tip}
-  <div id="tooltip" bind:this={el} class:clipped style:left="{left}px" style:top="{top}px">{@html tip.html}</div>
+  <div class="tooltip" bind:this={el} class:clipped style:left="{left}px" style:top="{top}px">{@html tip.html}</div>
 {/if}
+
+<style>
+  .tooltip { position: fixed; z-index: 100; max-width: 520px; min-width: 260px; max-height: 80vh; overflow: hidden; background: rgba(12,10,8,.96);
+    border: 1px solid #806a3a; border-radius: 6px; padding: 10px 12px; box-shadow: 0 6px 24px #000a; pointer-events: none; font-size: 13px; }
+  .tooltip.clipped::after { content: 'Click the mission to see everything'; position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 12px 6px; text-align: center;
+    background: linear-gradient(transparent, rgba(12,10,8,1) 55%); color: var(--gold); font-size: 12px; }
+</style>

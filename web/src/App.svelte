@@ -4,15 +4,15 @@
   import { AppFS } from './lib/fs';
   import type { Chrome } from './lib/img/sprites';
   import type { CountryIndex } from './lib/missions';
-  import type { Tip } from './Tooltip.svelte';
+  import type { Tip } from './components/Tooltip.svelte';
   import { Data, loadData } from './lib/data';
   import { Describe } from './lib/describe';
   import { clearSprites, loadChrome } from './lib/img/sprites';
   import { buildCountryIndex, seriesFor, defaultOrigin, branchesFor } from './lib/missions';
-  import Sidebar from './Sidebar.svelte';
-  import TreeView from './TreeView.svelte';
-  import Details from './Details.svelte';
-  import Tooltip from './Tooltip.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import TreeView from './components/TreeView.svelte';
+  import Details from './components/Details.svelte';
+  import Tooltip from './components/Tooltip.svelte';
 
   type FolderKind = 'mod' | 'vanilla';
 
@@ -262,7 +262,7 @@
 {/snippet}
 
 {#if !countries}
-<div id="startup">
+<div class="startup">
   <div class="card">
     <h1>Anbennar Mission Viewer</h1>
     {@render folderRows()}
@@ -284,12 +284,12 @@
 </div>
 {:else}
 
-<header id="topbar">
+<header class="topbar">
   <div class="brand">Anbennar Mission Viewer</div>
   <div class="folders" bind:this={foldersEl}>
     <button class:open={foldersOpen} title="Show the EU4 and mod folders" onclick={() => { foldersOpen = !foldersOpen; }}>Folders ▾</button>
     {#if foldersOpen}
-      <div id="folderPop">
+      <div class="folderpop">
         {@render folderRows()}
         <div class="popfoot">
           <button disabled={busy || !(modFS || vanillaFS)} title="Read the folders again (e.g. after editing the mod)" onclick={load}>Reload</button>
@@ -298,12 +298,12 @@
     {/if}
   </div>
   <div class="opts">
-    <label title="Zoom"><input type="range" id="zoom" min="40" max="140" step="5" bind:value={zoom}></label>
+    <label title="Zoom"><input type="range" min="40" max="140" step="5" bind:value={zoom}></label>
   </div>
-  {#if busy || failed}<div id="status" class:err={failed}>{status}</div>{/if}
+  {#if busy || failed}<div class="status" class:err={failed}>{status}</div>{/if}
 </header>
 
-<main id="layout">
+<main class="layout">
   <Sidebar bind:this={sidebar} {countries} active={view} onpick={showCountry} />
   <TreeView tag={view} {series} {shown} {selected} {zoom} {chrome}
     origins={country?.origins ?? []} {origin} hasBase={!!country?.entries.some(entry => !entry.origins)} onorigin={pickOrigin}
@@ -319,3 +319,33 @@
 
 <Tooltip {tip} />
 {/if}
+
+<style>
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 700; color: var(--gold); letter-spacing: .3px; }
+  .folders, .opts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .folders { position: relative; }
+  .folders > button.open { border-color: var(--accent); }
+  .folderpop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 50; width: 560px; max-width: calc(100vw - 24px); padding: 12px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px #000a; }
+  .popfoot { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .folderrow { display: grid; grid-template-columns: 90px 1fr auto; align-items: center; gap: 10px; margin: 6px 0; }
+  .folderlabel { color: var(--gold); font-size: 13px; }
+  .folderpath { color: var(--dim); font-family: Consolas, monospace; font-size: 12px; background: #0005; border: 1px solid var(--line); border-radius: 4px;
+    padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+  .folderpath.set { color: var(--text); }
+  .opts label { display: flex; align-items: center; gap: 4px; color: var(--dim); cursor: pointer; }
+  .status { margin-left: auto; color: var(--dim); font-size: 13px; }
+
+  .startup { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: radial-gradient(ellipse at top, #2b2418 0%, #17140f 70%); }
+  .card { width: 620px; max-width: 100%; padding: 24px 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 40px #000a; }
+  .card h1 { margin: 0 0 16px; font-size: 20px; color: var(--gold); text-align: center; letter-spacing: .3px; }
+  .card > button.primary { display: block; margin: 12px auto 0; }
+  .startstatus { margin: 16px 0 0; min-height: 20px; color: var(--dim); font-size: 13px; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .spinner { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .err { color: var(--red); }
+
+  .layout { display: flex; height: calc(100% - 50px); }
+</style>

@@ -1,6 +1,6 @@
 <!-- Country list with search. -->
 <script lang="ts">
-  import { countryName, seriesFor, defaultOrigin, type CountryIndex } from './lib/missions';
+  import { countryName, seriesFor, defaultOrigin, type CountryIndex } from '../lib/missions';
 
   interface Props {
     countries: CountryIndex | null;
@@ -26,9 +26,9 @@
   });
 </script>
 
-<aside id="sidebar">
-  <input id="search" type="search" placeholder="Search countries…" autocomplete="off" bind:value={query} bind:this={input}>
-  <div id="list">
+<aside class="sidebar">
+  <input id="search" class="search" type="search" placeholder="Search countries…" autocomplete="off" bind:value={query} bind:this={input}>
+  <div class="list">
     {#if !countries}
       <div class="listhead">Pick a mod folder first</div>
     {:else}
@@ -42,3 +42,15 @@
     {/if}
   </div>
 </aside>
+
+<style>
+  .sidebar { width: 290px; min-width: 220px; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); }
+  .search { margin: 8px; padding: 6px 8px; background: #0005; border: 1px solid var(--line); color: var(--text); border-radius: 4px; font: inherit; }
+  .list { overflow: auto; flex: 1; padding-bottom: 20px; }
+  .listhead { padding: 8px 12px 4px; color: var(--gold); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .item { padding: 5px 12px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; border-left: 3px solid transparent; }
+  .item:hover { background: var(--panel2); }
+  .item.active { background: #2e2619; border-left-color: var(--accent); }
+  .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c { color: var(--dim); font-size: 12px; flex-shrink: 0; }
+</style>

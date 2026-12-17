@@ -25,8 +25,11 @@ export const scopes: Handler = (node, ctx) => {
   }
   const target = scopeTarget(key);
   if (target) {
-    const items = describeBlock(value, sub(ctx, { neg: false, scope: target.scope ?? ctx.scope, here: isNum(key) ? key : undefined }));
-    return li(`<span class="scope">${target.label}${ctx.neg ? ' (must NOT):' : ':'}</span>`, ul(items));
+    // in another country's scope its capital is just "Capital"; ROOT is us again, another country is someone else
+    const label = key === 'capital_scope' && ctx.foreign ? 'Capital' : target.label;
+    const foreign = key === 'ROOT' ? false : target.scope === 'country' && key !== 'THIS' && key !== 'PREV' && key !== 'FROM' ? true : ctx.foreign;
+    const items = describeBlock(value, sub(ctx, { neg: false, scope: target.scope ?? ctx.scope, here: isNum(key) ? key : undefined, foreign }));
+    return li(`<span class="scope">${label}${ctx.neg ? ' (must NOT):' : ':'}</span>`, ul(items));
   }
   if (isMapGroup(key)) {
     return mapGroup(key, value, ctx);

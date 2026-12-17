@@ -15,7 +15,7 @@ export function limitAndBody(value: Val, ctx: Ctx, scopeKind?: string) {
   }
   const limit = limitNodes(value);
   const body = value.filter(node => node.key.toLowerCase() !== 'limit' && !(node.key === 'type' && /^(all|any)$/i.test(String(node.value))));
-  const limitHtml = limit.length ? ul(describeBlock(limit, sub(ctx, { mode: 'trigger', neg: false, scope: scopeKind || ctx.scope })), 'cond') : '';
+  const limitHtml = limit.length ? ul(describeBlock(limit, sub(ctx, { mode: 'trigger', neg: false, scope: scopeKind || ctx.scope, foreign: scopeKind === 'country' || ctx.foreign })), 'cond') : '';
   return { limit: limitHtml, body };
 }
 

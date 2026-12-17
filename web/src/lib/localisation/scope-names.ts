@@ -23,6 +23,9 @@ const DYN: Record<string, string> = {
   'root.monarch.getherhis': 'their',
   'root.monarch.getsheheheshe': 'they',
   'root.monarch.getherhim': 'them',
+  'root.monarch.getshehe': 'our ruler', // "If [..GetSheHe] already has…": "they" would need "have"
+  'root.monarch.gethisher': 'their',
+  'root.monarch.gethimher': 'them',
   'root.getmagesname': 'Mages', // Anbennar: the country's mage estate ("Mages", "Magisterium"…)
 };
 

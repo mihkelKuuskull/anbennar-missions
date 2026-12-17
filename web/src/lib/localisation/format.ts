@@ -17,6 +17,13 @@ export const escape = (text: unknown) => String(text).replace(/&/g, '&amp;').rep
 
 // Convert EU4-formatted text to HTML.
 // opts.icon(name) -> html for £name£ icons; opts.depth internal recursion guard
+/** Whether position at starts a sentence: the text's start, or after ". " or a line break (colour codes skipped) */
+function sentenceStart(text: string, at: number) {
+  const before = text.slice(0, at).replace(/§.?/g, '').trimEnd();
+  return before === '' || /([.!?]|\\n)$/.test(before);
+}
+const capFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function format(text: unknown, opts: FormatOptions = {}) {
   if (text == null) {
     return '';
@@ -83,7 +90,7 @@ export function format(text: unknown, opts: FormatOptions = {}) {
         i = j + 1;
         const defined = knownDynText(expr) === undefined && depth < 6 ? definedText(expr) : undefined;
         out += defined !== undefined ? format(defined, { ...opts, depth: depth + 1 })
-          : `<span class="dyn" title="[${escape(expr)}]">${escape(dynText(expr))}</span>`;
+          : `<span class="dyn" title="[${escape(expr)}]">${escape(sentenceStart(cleaned, i - expr.length - 2) ? capFirst(dynText(expr)) : dynText(expr))}</span>`;
         continue;
       }
     }

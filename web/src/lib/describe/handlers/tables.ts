@@ -69,6 +69,10 @@ function numericTrigger(key: string, op: string, value: string, ctx: Ctx) {
   if (SENTENCE_TRIGGERS[key]) {
     return li(SENTENCE_TRIGGERS[key](comparison, fmtNum(value)));
   }
+  // the game: "Total army size at least 90% of the Force Limit"
+  if (key === 'army_size_percentage' || key === 'navy_size_percentage') {
+    return li(`Total ${key.slice(0, 4)} size ${comparison} ${yellow(fmtNum(parseFloat(value) * 100) + '%')} of the Force Limit`);
+  }
   if (FRACTION_TRIGGERS.has(key)) {
     return li(`${name} is ${comparison} ${yellow(fmtNum(parseFloat(value) * 100) + '%')}`);
   }

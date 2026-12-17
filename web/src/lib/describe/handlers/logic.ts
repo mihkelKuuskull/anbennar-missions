@@ -2,7 +2,7 @@
 
 import { Loc } from '../../localisation';
 import { icon } from '../../localisation/names';
-import { PDX, type Value } from '../../parser';
+import { PDX, type PNode, type Value } from '../../parser';
 import { asBlock, sub, type Ctx, type Handler } from '../context';
 import { capFirst, escape, li, ul, yellow } from '../html';
 import { describeBlock } from '../walk';
@@ -72,5 +72,13 @@ function calcTrueIf(value: Value, ctx: Ctx) {
     const text = alone ? capFirst(body) : `At least ${yellow(escape(amount))}${/^[:,]/.test(descText.trim()) ? '' : ' '}${body}`;
     return li(ctx.neg ? 'NOT: ' + text : text, script, 'custom');
   }
-  return li(heading(`At least ${yellow(escape(amount))} of the following:`), ul(describeBlock(asBlock(value).filter(child => child.key !== 'amount'), sub(ctx, {}))));
+  const rest = asBlock(value).filter(child => child.key !== 'amount');
+  // one all_subject_country = { … } inside: it counts the subjects that meet the conditions, like
+  // any_subject_country = { count = N … } (the game: "At least 4: All subject countries: …")
+  const each = rest.length === 1 && Array.isArray(rest[0].value) ? /^(?:all|every|any)_(.+)$/.exec(rest[0].key) : null;
+  if (each) {
+    const counted: PNode = { key: 'any_' + each[1], op: '=', value: [{ key: 'count', op: '=', value: amount }, ...asBlock(rest[0].value)] };
+    return describeBlock([counted], ctx);
+  }
+  return li(heading(`At least ${yellow(escape(amount))} of the following:`), ul(describeBlock(rest, sub(ctx, {}))));
 }

@@ -26,6 +26,8 @@ export interface Ctx {
   opts: DescribeOptions;
   /** the province id when the scope is one named province, for [This.GetName] in its tooltips */
   here?: string;
+  /** the country in scope is another one (a subject, an ally, the owner…), not us: its capital is "Capital", not "Our capital" */
+  foreign?: boolean;
 }
 
 /** What describing one node gives: one <li>, several, or nothing */

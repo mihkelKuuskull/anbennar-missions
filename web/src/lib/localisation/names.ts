@@ -90,6 +90,19 @@ const ENGINE_MODIFIER_LOC: Record<string, string> = {
   merchants: 'NUMBER_OF_MERCHANTS',
   diplomats: 'NUMBER_OF_DIPLOMATS',
   missionaries: 'NUMBER_OF_MISSIONARIES',
+  prestige: 'YEARLY_PRESTIGE',
+  legitimacy: 'YEARLY_LEGITIMACY',
+  army_tradition: 'YEARLY_ARMY_TRADITION',
+  navy_tradition: 'YEARLY_NAVY_TRADITION',
+  republican_tradition: 'YEARLY_REPUBLICAN_TRADITION',
+  devotion: 'YEARLY_DEVOTION',
+  horde_unity: 'YEARLY_HORDE_UNITY',
+  meritocracy: 'YEARLY_MERITOCRACY',
+  province_trade_power_modifier: 'PROVINCE_TRADE_MODIFIER',
+  local_hostile_attrition: 'HOSTILE_ATTRITION',
+  local_state_maintenance_modifier: 'STATE_MAINTENANCE_MODIFIER',
+  fabricate_claims_cost: 'MODIFIER_FABRICATE_CLAIMS_TIME',
+  local_manpower: 'LOCAL_MANPOWER_VALUE',
 };
 
 /** The name the game shows for a modifier ("Land Morale") as HTML */

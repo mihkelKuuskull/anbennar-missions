@@ -16,6 +16,6 @@ export const TRIGGER_OR_EFFECT = dropEmpty<(value: string, ctx: Ctx) => string>(
   remove_claim: (value, ctx) => ctx.scope === 'province' ? `${country(value)} loses its claim on this province` : `Lose our claim on ${province(value)}`,
   add_nationalism: value => `${signed(value, true)} years of separatism`,
   cede_province: (value, ctx) => ctx.scope === 'province' ? `This province is ceded to ${country(value)}` : `Cede ${province(value)}`,
-  add_province_triggered_modifier: value => `Gain the province modifier ${yellow(locName(value))}${modifierBlock(value)}`,
+  add_province_triggered_modifier: value => `Gain the province modifier ${yellow(locName(value))}${modifierBlock(value, undefined, true)}`,
   add_unit_construction: null,
 });

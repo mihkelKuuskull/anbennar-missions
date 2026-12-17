@@ -20,16 +20,17 @@ function isPercentModifier(key: string, value: unknown) {
   if (/^(yearly_army_professionalism|yearly_karma_decay)$/.test(key)) {
     return true;
   }
-  // flat amounts the game shows without a percent sign ("Merchant Trade Power: +10.00", "Monthly Autonomy Change: -0.05")
-  if (/^(placed_merchant_power|(country|monarch)_(admin|diplomatic|military)_power|war_exhaustion|local_autonomy|global_autonomy|local_governing_cost_increase|(local_)?own_coast_naval_combat_bonus|local_defender_dice_roll_bonus|movement_speed_in_fleet_modifier|candidate_random_bonus|interest)$/.test(key)) {
+  // flat amounts the game shows without a percent sign ("Merchant Trade Power: +10.00", "Monthly Autonomy Change: -0.05",
+  // "Yearly Prestige: +0.50", "Local Goods Produced: +0.50")
+  if (/^((infantry|cavalry|artillery)_(fire|shock)|prestige|legitimacy|army_tradition|navy_tradition|republican_tradition|devotion|horde_unity|meritocracy|trade_goods_size|(local_)?hostile_attrition|province_trade_power_value|local_manpower|placed_merchant_power|(country|monarch)_(admin|diplomatic|military)_power|war_exhaustion|local_autonomy|global_autonomy|local_governing_cost_increase|(local_)?own_coast_naval_combat_bonus|local_defender_dice_roll_bonus|movement_speed_in_fleet_modifier|candidate_random_bonus|interest)$/.test(key)) {
     return false;
   }
-  if (/(_modifier|_efficiency|_cost|_chance|_speed|discipline|morale|_size|_time|interest|power$|_damage|_combat_ability|_reduction|_impact|tolerance_of_heathens_never|_bonus|_increase|_weight|_multiplier)$/.test(key) && !/(^tolerance|^max_|^trade_goods_size$|^(monthly|yearly)_(?!.*_modifier$)|_slots|^global_unrest|^local_unrest|^prestige$|^legitimacy$|^diplomats$|^merchants$|^colonists$|^missionaries$)/.test(key)) {
+  if (/(_modifier|_efficiency|_cost|_chance|_speed|discipline|morale|_size|_time|interest|power$|_damage|_combat_ability|_reduction|_impact|tolerance_of_heathens_never|_bonus|_increase|_weight|_multiplier)$/.test(key) && !/(^tolerance|^max_|^trade_goods_size$|(^|_)(monthly|yearly)_(?!.*_modifier$)|_slots|^global_unrest|^local_unrest|^prestige$|^legitimacy$|^diplomats$|^merchants$|^colonists$|^missionaries$)/.test(key)) {
     return true;
   }
   // monthly/yearly gains are flat amounts ("Monthly Vainglory: +0.30", "Yearly Corruption: +0.10"),
   // except army professionalism (shown as "+0.5%") and karma/paragonhood decay (a share of the current value)
-  if (/^(monthly|yearly)_/.test(key)) {
+  if (/(^|_)(monthly|yearly)_/.test(key)) {
     return false;
   }
   return Math.abs(num) < 1 && !Number.isInteger(num);
@@ -42,8 +43,17 @@ export function modifierValue(key: string, value: string) {
   return signed(shown, isBadWhenPositive(key), pct ? '%' : '');
 }
 
-/** The lines of a modifier block: "Land Morale: +10%", … */
-export function modifierLines(block: Val) {
+/**
+ * A modifier's name; in a province modifier the game names a few with their local label
+ * (regiment_recruit_speed: "Local Recruitment Time", not "Recruitment Time")
+ */
+function lineName(key: string, local: boolean) {
+  const localLabel = local ? Loc.raw('L_' + key.toUpperCase()) : undefined;
+  return localLabel ? Loc.format(localLabel, { icon }) : modifierName(key);
+}
+
+/** The lines of a modifier block: "Land Morale: +10%", …; local: it's a province modifier */
+export function modifierLines(block: Val, local = false) {
   if (!Array.isArray(block)) {
     return [];
   }
@@ -63,13 +73,13 @@ export function modifierLines(block: Val) {
       continue;
     }
     if (node.value === 'yes' || node.value === 'no') {
-      out.push(`${modifierName(node.key)}: ${yellow(node.value === 'yes' ? 'Yes' : 'No')}`);
+      out.push(`${lineName(node.key, local)}: ${yellow(node.value === 'yes' ? 'Yes' : 'No')}`);
       continue;
     }
     if (!isNum(node.value)) {
       continue;
     }
-    out.push(`${modifierName(node.key)}: ${modifierValue(node.key, node.value)}`);
+    out.push(`${lineName(node.key, local)}: ${modifierValue(node.key, node.value)}`);
   }
   return out.concat(last);
 }
@@ -77,10 +87,10 @@ export function modifierLines(block: Val) {
 /** A list of modifier lines as HTML */
 export const modsList = (lines: string[]) => '<ul class="mods">' + lines.map(line => `<li>${line}</li>`).join('') + '</ul>';
 
-/** The modifier list of a named event modifier, with its description when asked for */
-export function modifierBlock(name: unknown, ctx?: Ctx) {
+/** The modifier list of a named event modifier, with its description when asked for; local: a province modifier */
+export function modifierBlock(name: unknown, ctx?: Ctx, local = false) {
   const definition = Data.modifiers.get(String(name));
-  const lines = definition ? modifierLines(definition) : [];
+  const lines = definition ? modifierLines(definition, local) : [];
   const desc = Loc.raw('desc_' + name) || Loc.raw(name + '_desc');
   let html = '';
   if (lines.length) {

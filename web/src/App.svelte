@@ -7,6 +7,7 @@
   import type { Tip } from './components/Tooltip.svelte';
   import { Data, loadData } from './lib/data';
   import { Describe } from './lib/describe';
+  import { setRootTag } from './lib/localisation/scope-names';
   import { clearSprites, loadChrome } from './lib/img/sprites';
   import { buildCountryIndex, seriesFor, defaultOrigin, branchesFor } from './lib/missions';
   import Sidebar from './components/Sidebar.svelte';
@@ -137,6 +138,7 @@
         showCountry(last.key);
       }
       else {
+        setRootTag(null);
         view = null;
       }
     } catch (error) {
@@ -149,6 +151,7 @@
 
   // ---------- views & selection ----------
   function showCountry(tag: string) {
+    setRootTag(tag);
     view = tag;
     localStorage.setItem('emv-view', JSON.stringify({ type: 'country', key: tag }));
     if (selected && !shown.has(selected)) {

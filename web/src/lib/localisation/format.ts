@@ -1,7 +1,7 @@
 // Turning EU4 formatted text (§ $ £ ¤ [ markup) into HTML or plain text.
 
 import { colors } from './colors';
-import { dynText, ruler } from './scope-names';
+import { definedText, dynText, knownDynText, ruler } from './scope-names';
 import { raw } from './store';
 
 export interface FormatOptions {
@@ -23,7 +23,9 @@ export function format(text: unknown, opts: FormatOptions = {}) {
   }
   const depth = opts.depth || 0;
   // "(Currently: [live value])" can't be known without a save: leave it out
-  const cleaned = ruler(String(text)).replace(/\s*\((?:currently|current)\s*:?[^()[]*\[[^\]]+\][^()]*\)/gi, '');
+  const cleaned = ruler(String(text)).replace(/\s*\((?:currently|current)\s*:?[^()[]*\[[^\]]+\][^()]*\)/gi, '')
+    // a text ending in a line break ("…Underground Hold\n"): the game shows no empty line after it
+    .replace(/(?:\s|\\n)+$/, '');
   let out = '';
   let open = 0;
   let i = 0;
@@ -79,7 +81,18 @@ export function format(text: unknown, opts: FormatOptions = {}) {
       if (j > i && j - i < 120) {
         const expr = cleaned.slice(i + 1, j);
         i = j + 1;
-        out += `<span class="dyn" title="[${escape(expr)}]">${escape(dynText(expr))}</span>`;
+        const defined = knownDynText(expr) === undefined && depth < 6 ? definedText(expr) : undefined;
+        out += defined !== undefined ? format(defined, { ...opts, depth: depth + 1 })
+          : `<span class="dyn" title="[${escape(expr)}]">${escape(dynText(expr))}</span>`;
+        continue;
+      }
+    }
+    // "@Z97 " is the country's flag
+    if (ch === '@') {
+      const tag = /^@([A-Z][A-Z0-9]{2})(?![A-Za-z0-9_])/.exec(cleaned.slice(i, i + 5))?.[1];
+      if (tag && raw(tag) !== undefined) {
+        out += `<span class="ticon flag" data-flag="${tag}"></span>`;
+        i += 4;
         continue;
       }
     }
@@ -102,14 +115,18 @@ export function format(text: unknown, opts: FormatOptions = {}) {
 }
 
 // Plain-text version (for search / names)
-export function plain(text: unknown): string {
+export function plain(text: unknown, depth = 0): string {
   if (text == null) {
     return '';
   }
   return ruler(String(text))
-    .replace(/§[^!]?|§!/g, '')
-    .replace(/\$([^$|]+)(\|[^$]*)?\$/g, (match, key: string) => { const localised = raw(key); return localised !== undefined ? plain(localised) : key; })
-    .replace(/\[([^\]]+)\]/g, (match, expr: string) => dynText(expr))
+    .replace(/§.?/g, '')
+    .replace(/\$([^$|]+)(\|[^$]*)?\$/g, (match, key: string) => { const localised = raw(key); return localised !== undefined && depth < 6 ? plain(localised, depth + 1) : key; })
+    .replace(/\[([^\]]+)\]/g, (match, expr: string) => {
+      const defined = knownDynText(expr) === undefined && depth < 6 ? definedText(expr) : undefined;
+      return defined !== undefined ? plain(defined, depth + 1) : dynText(expr);
+    })
     .replace(/[£¤][^£¤]*[£¤]/g, '')
+    .replace(/@([A-Z][A-Z0-9]{2})(?![A-Za-z0-9_])\s*/g, (match, tag: string) => raw(tag) !== undefined ? '' : match)
     .replace(/\\n/g, ' ');
 }

@@ -12,7 +12,7 @@ import { loadCultures } from './loaders/cultures';
 import { loadEvents } from './loaders/events';
 import { loadGovernments } from './loaders/governments';
 import { loadHistory } from './loaders/history';
-import { loadLocalisation } from './loaders/localisation';
+import { loadDefinedTexts, loadLocalisation } from './loaders/localisation';
 import { loadMap } from './loaders/map';
 import { loadModifiers, loadScripted } from './loaders/scripted';
 import { loadSprites } from './loaders/sprites';
@@ -48,6 +48,7 @@ export async function loadData(modFS: AppFS | null, vanillaFS: AppFS | null, pro
   await loadCultures();
   await loadHistory(progress);
   await loadLocalisation(progress);
+  await loadDefinedTexts();
   await loadEvents(progress);
   progress('Event targets');
   await loadTargetSaves();

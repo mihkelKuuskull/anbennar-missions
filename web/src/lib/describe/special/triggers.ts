@@ -1,6 +1,7 @@
 // Triggers with a block value of their own shape: has_opinion = { who = X value = 50 } …
 // An entry returns undefined to leave the node to the generic reading; undefined/null entries note keys left to it.
 
+import { Loc } from '../../localisation';
 import { locName, missionTitle, modifierName } from '../../localisation/names';
 import { PDX, type Value } from '../../parser';
 import { dropEmpty, sub, type Ctx, type Special } from '../context';
@@ -10,6 +11,12 @@ import { country, isNum, isRoot } from '../subjects';
 import { describeBlock } from '../walk';
 import { cmp, days, fmtNum } from '../words';
 import { varPair } from './variables';
+
+/** A variable as the game names it: by its localisation ("Number of completed campaigns") if it has one */
+function variableName(name: unknown) {
+  const localised = Loc.raw(String(name));
+  return localised ? yellow(Loc.format(localised)) : `Variable ${code(name)}`;
+}
 
 export const SPECIAL_TRIGGERS = dropEmpty<Special>({
   has_government_power: (value, ctx) => Array.isArray(value) && PDX.get(value, 'power_type') && isNum(PDX.get(value, 'value'))
@@ -37,8 +44,8 @@ export const SPECIAL_TRIGGERS = dropEmpty<Special>({
     // shown like a modifier: 0.4 -> +40%
     return li(`Has ${cmp('=', ctx.neg)} ${modifierValue(String(which), String(raw))} ${modifierName(which)}`);
   },
-  check_variable: (value, ctx) => { const [varName, varValue] = varPair(value); return li(`Variable ${code(varName)} is ${cmp('=', ctx.neg)} ${yellow(escape(varValue))}`); },
-  is_variable_equal: (value, ctx) => Array.isArray(value) ? li(`Variable ${code(PDX.get(value, 'which'))} ${ctx.neg ? 'is NOT' : 'equals'} ${yellow(escape(PDX.get(value, 'value')))}`) : undefined,
+  check_variable: (value, ctx) => { const [varName, varValue] = varPair(value); return li(`${variableName(varName)} is ${cmp('=', ctx.neg)} ${yellow(escape(varValue))}`); },
+  is_variable_equal: (value, ctx) => Array.isArray(value) ? li(`${variableName(PDX.get(value, 'which'))} ${ctx.neg ? 'is NOT' : 'equals'} ${yellow(escape(PDX.get(value, 'value')))}`) : undefined,
   variable_arithmetic_trigger: (value, ctx) => li(`${ctx.neg ? 'NOT: ' : ''}Variable calculation check`, ctx.opts.showHidden ? ul(describeBlock(value, sub(ctx, { neg: false })), 'hidden') : ''),
   province_has_center_of_trade_of_level: (value, ctx) => li(`Has a center of trade of level ${cmp('=', ctx.neg)} ${yellow(escape(value))}`),
   // the scope country holds a spy network of `value` built by `who`

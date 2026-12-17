@@ -85,7 +85,10 @@ function simpleEffect(key: string, value: string) {
   return undefined;
 }
 
-/** "+50 Prestige", "Gain 100 in the treasury", "Gain +2 years of income" */
+/** The size of a gain or loss, green when it's good for us */
+const amountOf = (amount: number, invert = false) => ((amount >= 0) !== invert ? green : red)(fmtNum(Math.abs(amount)));
+
+/** "+50 Prestige", "Gain 100 in the treasury", "Gain 2 years of income" */
 function addEffect(key: string, value: string) {
   const [baseLabel, invert, mult, unit] = ADD_EFFECTS[key];
   const label = papal(baseLabel);
@@ -95,12 +98,13 @@ function addEffect(key: string, value: string) {
   const amount = parseFloat(value);
   const gainOrLose = amount >= 0 ? 'Gain' : 'Lose';
   switch (unit) {
+    // "Lose 0.5 years of income", not "Lose -0.5": the verb already says which way
     case 'yoi':
-      return li(`${gainOrLose} ${signed(value, invert)} years of income`);
+      return li(`${gainOrLose} ${amountOf(amount, invert)} years of income`);
     case 'yom':
-      return li(`${gainOrLose} ${signed(value, invert)} years' worth of manpower`);
+      return li(`${gainOrLose} ${amountOf(amount, invert)} years' worth of manpower`);
     case 'yos':
-      return li(`${gainOrLose} ${signed(value, invert)} years' worth of sailors`);
+      return li(`${gainOrLose} ${amountOf(amount, invert)} years' worth of sailors`);
     case 'treasury':
       // no currency name: Anbennar has no ducats, and countries name their money differently
       return li(amount >= 0 ? `Gain ${green(fmtNum(value))} in the treasury` : `Lose ${red(fmtNum(-amount))} from the treasury`);

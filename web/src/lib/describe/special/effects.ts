@@ -4,20 +4,42 @@
 import { Data } from '../../data';
 import { Loc } from '../../localisation';
 import { locName } from '../../localisation/names';
-import { PDX, type Value } from '../../parser';
-import { dropEmpty, type Special } from '../context';
-import { code, escape, green, li, red, yellow } from '../html';
+import { PDX, type Block, type Value } from '../../parser';
+import { asBlock, dropEmpty, sub, type Special } from '../context';
+import { code, escape, green, li, red, ul, yellow } from '../html';
 import { modifierBlock, modifierLines, modsList } from '../modifiers';
 import { country, eventName, isRoot, subj } from '../subjects';
 import { SCOPES } from '../tables/scopes';
 import { costAndTime, days, fmtNum, forDuration, signed } from '../words';
 import { varPair } from './variables';
+import { describeBlock } from '../walk';
+
+/** A government reform's mechanics as the game lists them: term duration, factions and custom attributes */
+function reformMechanics(definition: Block) {
+  const out: string[] = [];
+  const duration = PDX.get(definition, 'duration');
+  if (duration !== undefined && !Array.isArray(duration)) {
+    out.push(Loc.format(Loc.raw('mechanic_duration') || 'Term duration: $VALUE|Y$', { vars: { VALUE: duration } }));
+  }
+  const factions = PDX.get(definition, 'factions');
+  if (Array.isArray(factions) && factions.length) {
+    out.push(`${Loc.format(Loc.raw('FACTIONS') || 'Enables factions: ')}${factions.map(faction => escape(Loc.plain(Loc.raw(faction.key) || faction.key))).join(', ')}`);
+  }
+  for (const attribute of asBlock(PDX.get(definition, 'custom_attributes'))) {
+    const text = typeof attribute.value === 'string' ? Loc.raw(`mechanic_${attribute.key}_${attribute.value}`) : undefined;
+    if (text) {
+      out.push(Loc.format(text));
+    }
+  }
+  return out;
+}
 
 /** add_country_modifier and friends: the modifier's name, duration and modifier lines */
 function modEffect(kind: string): Special {
+  const local = /province/.test(kind);
   return (value, ctx) => {
     if (!Array.isArray(value)) {
-      return li(`Gain the ${kind} modifier ${yellow(locName(value))}`, modifierBlock(value, ctx));
+      return li(`Gain the ${kind} modifier ${yellow(locName(value))}`, modifierBlock(value, ctx, local));
     }
     const name = PDX.get(value, 'name');
     const hidden = PDX.get(value, 'hidden') === 'yes';
@@ -26,7 +48,7 @@ function modEffect(kind: string): Special {
     if (hidden && !ctx.opts.showHidden) {
       return null;
     }
-    return li(`Gain the ${kind} modifier ${yellow(locName(name))}${forDuration(value)}:`, modifierBlock(name, ctx) + extra, hidden ? 'hidden' : '');
+    return li(`Gain the ${kind} modifier ${yellow(locName(name))}${forDuration(value)}:`, modifierBlock(name, ctx, local) + extra, hidden ? 'hidden' : '');
   };
 }
 
@@ -90,15 +112,29 @@ export const SPECIAL_EFFECTS = dropEmpty<Special>({
   add_estate_loyalty_modifier: value => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate')))} gets ${signed(PDX.get(value, 'loyalty'))} loyalty (${yellow(locName(PDX.get(value, 'desc')))})${forDuration(value)}`) : undefined,
   change_estate_land_share: value => Array.isArray(value) ? li(`${yellow(locName(PDX.get(value, 'estate') || 'all estates'))} land share changes by ${signed(PDX.get(value, 'share'))}%`) : undefined,
   add_faction_influence: value => Array.isArray(value) ? li(`${signed(PDX.get(value, 'influence'))} ${yellow(locName(PDX.get(value, 'faction')))} faction influence`) : undefined,
-  // the game: "Enact The Mudaliar System Tier 7 Government Reform. Gives the following effects: Reform Modifiers: ..."
-  add_government_reform: value => {
+  // the game: "Enact The Mudaliar System Tier 7 Government Reform. Gives the following effects: <its effect>
+  // Government Mechanics: Term duration: 4 … Reform Modifiers: ..."
+  add_government_reform: (value, ctx) => {
     if (Array.isArray(value)) {
       return undefined;
     }
     const tier = Data.reformTiers.get(String(value)), definition = Data.reforms.get(String(value));
     const lines = definition ? modifierLines(PDX.get(definition, 'modifiers')) : [];
-    return li(`Enact ${yellow(locName(value))}${tier ? `, a Tier ${yellow(tier)} government reform` : ' (government reform)'}${lines.length ? ':' : ''}`,
-      lines.length ? `<div class="then">${yellow('Reform Modifiers:')}</div>` + modsList(lines) : '');
+    const effect = definition ? PDX.get(definition, 'effect') : undefined;
+    const effectHtml = Array.isArray(effect) ? ul(describeBlock(effect, sub(ctx, {}))) : '';
+    const mechanics = definition ? reformMechanics(definition) : [];
+    const heading = (key: string, fallback: string) => `<div class="then">${Loc.format((Loc.raw(key) || fallback).replace(/\\n\s*$/, ''))}</div>`;
+    let body = '';
+    if (effectHtml) {
+      body += heading('DISASTER_GIVES', 'Gives the following effects:') + effectHtml;
+    }
+    if (mechanics.length) {
+      body += heading('REFORM_MECHANICS', '§YGovernment Mechanics:§!') + modsList(mechanics);
+    }
+    if (lines.length) {
+      body += heading('REFORM_MODIFIERS', '§YReform Modifiers:§!') + modsList(lines);
+    }
+    return li(`Enact ${yellow(locName(value))}${tier ? `, a Tier ${yellow(tier)} government reform` : ' (government reform)'}${body ? ':' : ''}`, body);
   },
   add_government_power: value => Array.isArray(value) ? li(`${signed(PDX.get(value, 'value'))} ${yellow(locName(PDX.get(value, 'power_type')))}`) : undefined,
   // the game's ADD_BUILDING_CONSTRUCTION_EFFECT / ADD_CULTURE_CONSTRUCTION_EFFECT: cost and speed are shares of the normal ones

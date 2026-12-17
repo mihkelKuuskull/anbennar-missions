@@ -84,7 +84,10 @@ function ifElse(node: PNode, ctx: Ctx, siblings: Block, index: number) {
   }
   const { limit, body } = limitAndBody(value, ctx);
   const bodyHtml = ul(describeBlock(body, sub(ctx, {})));
-  if (!bodyHtml && !limit) {
+  // nothing visible happens (if = { limit = {…} hidden_effect = {…} }): the game shows nothing, unless an
+  // else after it needs this branch's condition to make sense
+  const elseFollows = /^else(_if)?$/i.test(siblings[index + 1]?.key ?? '');
+  if (!bodyHtml && (!limit || !elseFollows)) {
     return null;
   }
   const inline = inlineLimit(value);

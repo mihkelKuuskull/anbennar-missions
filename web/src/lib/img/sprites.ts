@@ -1,6 +1,6 @@
 // Sprites as image URLs (decoded once and cached until the next load).
 import { Data } from '../data';
-import { sprite } from './textures';
+import { sprite, texture } from './textures';
 import { Loc } from '../localisation';
 
 const cache = new Map<string, Promise<string | null>>();
@@ -63,4 +63,21 @@ export function hydrateIcons(root: HTMLElement | null | undefined) {
       el.innerHTML = `<img src="${url}" alt="${Loc.escape(name)}">`;
     } });
   }
+  // "@Z97" country flags
+  for (const el of root.querySelectorAll<HTMLElement>('.ticon[data-flag]')) {
+    const tag = el.dataset.flag ?? '';
+    el.removeAttribute('data-flag');
+    void flagURL(tag).then(url => { if (url) {
+      el.innerHTML = `<img src="${url}" alt="${Loc.escape(tag)}">`;
+    } });
+  }
+}
+
+/** Promise of a data: URL for a country's flag, or null */
+export function flagURL(tag: string) {
+  const key = '@flag#' + tag;
+  if (!cache.has(key)) {
+    cache.set(key, texture(`gfx/flags/${tag}.tga`).then(canvas => canvas ? canvas.toDataURL() : null));
+  }
+  return cache.get(key)!;
 }

@@ -2,6 +2,7 @@
 
 import type { AppFS } from '../fs';
 import type { Block } from '../parser';
+import type { Flow } from './unlocks';
 import type { GameEvent, Mission, MissionFile, ScriptedDef, SpriteDef, TagOrigins } from './types';
 
 export const Data = {
@@ -16,6 +17,7 @@ export const Data = {
   scriptedEffects: new Map<string, ScriptedDef>(),
   modifiers: new Map<string, Block>(),           // event modifier name -> block
   events: new Map<string, GameEvent>(),          // event id
+  eventFlows: new Map<string, Flow>(),           // event id -> the flags and modifiers it sets, and the events it fires
   areas: new Set<string>(),
   regions: new Set<string>(),
   superregions: new Set<string>(),

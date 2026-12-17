@@ -1,5 +1,6 @@
 // Mission helpers shared by the UI: names, the country index, the mission graph and tooltip text.
 import { Data, type Mission, type Series } from './data';
+import { unlockingMissions } from './data/unlocks';
 import { Loc } from './localisation';
 import { Describe, type Mode } from './describe';
 import type { Block, MaybeBlock, PNode } from './parser';
@@ -110,8 +111,10 @@ const branchCache = new WeakMap<Country, Map<string | null, { base: Series[]; br
  * one that an overlapping series in its cells rules out, belongs to a later branch. `base` is the
  * tree at the start; each branch flips some of those conditions and lists the series the country
  * has then. Conditions that series need together make one choice, and a branch changes one choice
- * at a time. Picks that change nothing, or that put two alternatives on the same cells (two rival
- * choices at once), aren't branches.
+ * at a time, plus the ones it builds on: a part unlocked by a mission (or an event it fires) in a
+ * later branch comes with that branch, so stages stack (Masked Butcher's b, then b + c…). Picks that
+ * change nothing, or that put two alternatives on the same cells (two rival choices at once), aren't
+ * branches.
  */
 export function branchesFor(country: Country | null | undefined, origin: string | null) {
   const byOrigin = country && (branchCache.get(country) ?? branchCache.set(country, new Map()).get(country)!);
@@ -156,6 +159,34 @@ export function branchesFor(country: Country | null | undefined, origin: string 
   for (const literal of [...deciding].sort()) {
     (choices.get(root(literal)) ?? choices.set(root(literal), []).get(root(literal))!).push(literal);
   }
+  // what a condition the country gains later builds on: the conditions the series need that hold a
+  // mission unlocking it (dark_below's mission is in the start tree: none; rulers_end's series needs
+  // dark_below: that). Unlocked from the start tree, by no mission, or by one in a series it needs
+  // itself: nothing to build on
+  const after = new Map<string, string[]>();
+  for (const literal of deciding) {
+    if (start.get(literal)) {
+      continue;
+    }
+    const by = unlockingMissions(literal);
+    const options = all.filter(entry => entry.missions.some(mission => by.has(mission.name)))
+      .map(entry => [...literals.get(entry)!.yes].filter(need => deciding.has(need) && !start.get(need)));
+    if (options.length && options.every(needs => needs.length && !needs.includes(literal))) {
+      after.set(literal, options.reduce((fewest, needs) => needs.length < fewest.length ? needs : fewest));
+    }
+  }
+  // a pick with everything it builds on, in turn
+  const stacked = (taken: string[]) => {
+    const result = new Set<string>();
+    const add = (literal: string) => {
+      if (!result.has(literal)) {
+        result.add(literal);
+        (after.get(literal) ?? []).forEach(add);
+      }
+    };
+    taken.forEach(add);
+    return [...result].sort();
+  };
   const pick = (taken: Set<string>) => {
     const holds = (literal: string) => !deciding.has(literal) || start.get(literal) !== taken.has(literal);
     return all.filter(entry => {
@@ -169,12 +200,22 @@ export function branchesFor(country: Country | null | undefined, origin: string 
   const baseCollisions = collisions(base);
   const seen = new Set([base.map(entry => all.indexOf(entry)).join(',')]);
   const branches: Branch[] = [];
+  // each branch's label with every stage it builds on spelled out
+  const fullLabel = new Map<Branch, string>();
   // one choice at a time, the others as they start; smallest subsets first, so each tree is
   // reached by the fewest conditions that give it
   const subsets = (conditions: string[], size: number, from = 0): string[][] => size === 0 ? [[]]
     : conditions.slice(from).flatMap((literal, i) => subsets(conditions, size - 1, from + i + 1).map(rest => [literal, ...rest]));
+  // a later part a mission unlocks comes with the branch that mission is on, unless together they
+  // put two series on the same cells (rival choices): then it is shown alone. Fewest conditions
+  // first, so a stacked branch comes after the ones it builds on
   const picks = [...choices.values()].flatMap(conditions => Array.from({ length: Math.min(MAX_CONDITIONS, conditions.length) },
-    (_, i) => subsets(conditions, i + 1)).flat());
+    (_, i) => subsets(conditions, i + 1)).flat())
+    .map(taken => {
+      const withBase = stacked(taken);
+      return withBase.length > taken.length && collisions(pick(new Set(withBase))) <= baseCollisions ? withBase : taken;
+    })
+    .sort((left, right) => left.length - right.length);
   for (const taken of picks) {
     const series = pick(new Set(taken));
     const id = series.map(entry => all.indexOf(entry)).join(',');
@@ -192,11 +233,19 @@ export function branchesFor(country: Country | null | undefined, origin: string 
     const titles = [...new Set(added.filter(entry => entry.missions.length)
       .map(entry => missionTitle(entry.missions.reduce((first, mission) => mission.position < first.position ? mission : first))))];
     const own = titles.length ? titles.slice(0, 2).join(' / ') + (titles.length > 2 ? ' …' : '') : 'Without ' + from.filter(entry => !series.includes(entry)).length + ' series';
-    branches.push({ key: taken.join('&'), label: under ? `${under.label} + ${own}` : own, conditions: taken, series });
+    // a stage on a stage: the one before stands for the rest, so the newest part stays in view
+    const before = under && (under.label.includes(' + ') ? '…' : under.label);
+    const branch: Branch = { key: taken.join('&'), label: before ? `${before} + ${own}` : own, conditions: taken, series };
+    fullLabel.set(branch, under ? `${fullLabel.get(under)} + ${own}` : own);
+    branches.push(branch);
   }
-  // same label twice (e.g. two versions of one series): tell them apart by their conditions
-  const repeated = branches.filter(branch => branches.some(other => other !== branch && other.label === branch.label));
-  for (const branch of repeated) {
+  // same label twice: spell out the stages a shortened one builds on, then if that isn't enough
+  // (e.g. two versions of one series) tell them apart by their conditions
+  const repeats = () => branches.filter(branch => branches.some(other => other !== branch && other.label === branch.label));
+  for (const branch of repeats()) {
+    branch.label = fullLabel.get(branch)!;
+  }
+  for (const branch of repeats()) {
     branch.label += ` (${branch.conditions.map(literal => literal.split('=')[1]).join(', ')})`;
   }
   const result = { base, branches };

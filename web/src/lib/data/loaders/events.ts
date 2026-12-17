@@ -1,18 +1,21 @@
-// Events: each event id with its title and description keys.
+// Events: each event id with its title and description keys, and what it sets and fires.
 
 import { collectTargetSaves } from '../event-targets';
 import { inBatches, layered, readText } from '../files';
 import { Data } from '../store';
+import { readEventFlows } from '../unlocks';
 import type { Progress } from '../types';
 
 export async function loadEvents(progress: Progress) {
   Data.events.clear();
+  Data.eventFlows.clear();
   const files = await layered('events', '.txt');
   await inBatches(files, 24,
     file => readText(file.fs, file.path),
     (text, file) => {
       collectTargetSaves(text, file.path);
       readEventTitles(text, file.path);
+      readEventFlows(text);
     },
     done => progress(`Events ${done}/${files.length}`));
 }

@@ -28,6 +28,11 @@ export const fallback: Handler = ({ key, value, op }, ctx) => {
       const holds = (value === 'yes') !== !!ctx.neg;
       return unknown(holds ? label : 'NOT: ' + label);
     }
+    // shipyard = 3: the game says "Have at least 3 Shipyard"
+    const building = ctx.scope === 'country' && isNum(value) ? Loc.raw('building_' + key) : undefined;
+    if (building) {
+      return li(`${ctx.neg ? 'Have fewer than' : 'Have at least'} ${yellow(fmtNum(value))} ${yellow(Loc.format(building))}`);
+    }
     if (isNum(value)) {
       return unknown(`${label} is ${cmp(op, ctx.neg)} ${yellow(fmtNum(value))}`);
     }

@@ -2,7 +2,7 @@
 import { Data, type Mission, type Series } from './data';
 import { Loc } from './localisation';
 import { Describe, type Mode } from './describe';
-import type { MaybeBlock, PNode } from './parser';
+import type { Block, MaybeBlock, PNode } from './parser';
 
 /** One series a country can have, and the tags it must have been formed from (null: always) */
 export interface CountryEntry { series: Series; origins: Set<string> | null }
@@ -408,7 +408,14 @@ export function describeSection(block: MaybeBlock, mode: Mode, scope: string) {
   if (!Array.isArray(block) || !block.length) {
     return '<div class="dim">None</div>';
   }
-  return Describe.describe(block, mode, { ...descOpts, scope }) || '<div class="dim">Nothing visible (only hidden script)</div>';
+  return Describe.describe(fromIsRoot(block), mode, { ...descOpts, scope }) || '<div class="dim">Nothing visible (only hidden script)</div>';
+}
+
+/** In a mission's trigger and effect FROM is the mission's own country too: the game shows
+ *  "add_core = FROM" as "Corvuria gains core on Banwick" */
+function fromIsRoot(block: Block): Block {
+  const swap = <T>(value: T): T => (typeof value === 'string' && value.toUpperCase() === 'FROM' ? 'ROOT' as T : value);
+  return block.map(node => ({ ...node, key: swap(node.key), value: Array.isArray(node.value) ? fromIsRoot(node.value) : swap(node.value) }) as PNode);
 }
 
 export function missionDesc(mission: Mission) {

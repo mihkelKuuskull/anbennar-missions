@@ -46,7 +46,9 @@ function simpleTrigger({ key, op }: KeyNode, value: string, ctx: Ctx) {
   }
   if (YES_NO_TRIGGERS[key] && (value === 'yes' || value === 'no')) {
     const holds = (value === 'yes') !== !!ctx.neg;
-    const text = papal(YES_NO_TRIGGERS[key]);
+    // is_emperor: the mod renames the HRE ("Is the Emperor of the EoA")
+    const own = key === 'is_emperor' ? Loc.raw('IS_EMPEROR') : undefined;
+    const text = own ? Loc.format(own) : papal(YES_NO_TRIGGERS[key]);
     return li(holds ? text : negate(text), '', holds ? '' : 'negated');
   }
   if (VALUE_TRIGGERS[key]) {
@@ -56,7 +58,7 @@ function simpleTrigger({ key, op }: KeyNode, value: string, ctx: Ctx) {
   return undefined;
 }
 
-/** "Prestige is at least 50", "Has at least 3 loans", or compared with a country: "Prestige is at least that of Castanor" */
+/** "Prestige at least 50" (the game's wording, no "is"), or compared with a country: "Prestige is at least that of Castanor" */
 function numericTrigger(key: string, op: string, value: string, ctx: Ctx) {
   const name = papal(NUMERIC_TRIGGERS[key]);
   const comparison = cmp(op, ctx.neg);
@@ -69,14 +71,18 @@ function numericTrigger(key: string, op: string, value: string, ctx: Ctx) {
   if (SENTENCE_TRIGGERS[key]) {
     return li(SENTENCE_TRIGGERS[key](comparison, fmtNum(value)));
   }
+  // manpower is in thousands: the game says "Manpower at least 5k"
+  if (key === 'manpower' && isNum(value)) {
+    return li(`${name} ${comparison} ${yellow(fmtNum(value) + 'k')}`);
+  }
   // the game: "Total army size at least 90% of the Force Limit"
   if (key === 'army_size_percentage' || key === 'navy_size_percentage') {
     return li(`Total ${key.slice(0, 4)} size ${comparison} ${yellow(fmtNum(parseFloat(value) * 100) + '%')} of the Force Limit`);
   }
   if (FRACTION_TRIGGERS.has(key)) {
-    return li(`${name} is ${comparison} ${yellow(fmtNum(parseFloat(value) * 100) + '%')}`);
+    return li(`${name} ${comparison} ${yellow(fmtNum(parseFloat(value) * 100) + '%')}`);
   }
-  return li(`${name} is ${comparison} ${yellow(fmtNum(value) + (PERCENT_POINT_TRIGGERS.has(key) ? '%' : ''))}`);
+  return li(`${name} ${comparison} ${yellow(fmtNum(value) + (PERCENT_POINT_TRIGGERS.has(key) ? '%' : ''))}`);
 }
 
 function simpleEffect(key: string, value: string) {
@@ -114,5 +120,5 @@ function addEffect(key: string, value: string) {
       return li(amount >= 0 ? `Gain ${green(fmtNum(value))} in the treasury` : `Lose ${red(fmtNum(-amount))} from the treasury`);
   }
   const shown = mult ? round2(amount * mult) : value;
-  return li(`${signed(shown, invert, mult === 100 ? '%' : '')} ${label}`);
+  return li(`${signed(shown, invert, mult === 100 || unit === '%' ? '%' : '')} ${label}`);
 }

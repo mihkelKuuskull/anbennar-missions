@@ -37,7 +37,7 @@ export const NUMERIC_TRIGGERS = dropEmpty<string>({
   base_manpower: 'Base manpower',
   total_development: 'Total development',
   num_of_cities: 'Number of owned provinces',
-  num_of_ports: 'Number of ports',
+  num_of_ports: 'Number of home ports',
   num_of_colonies: 'Number of colonies',
   num_of_colonists: 'Number of colonists',
   num_of_subjects: 'Number of subjects',
@@ -72,9 +72,9 @@ export const NUMERIC_TRIGGERS = dropEmpty<string>({
   overextension_percentage: 'Overextension',
   liberty_desire: 'Liberty desire',
   religious_unity: 'Religious unity',
-  manpower: 'Manpower (thousands)',
+  manpower: 'Manpower',
   max_manpower: 'Max manpower (thousands)',
-  manpower_percentage: 'Manpower as % of max',
+  manpower_percentage: 'Manpower level',
   sailors: 'Sailors',
   monthly_income: 'Monthly income',
   years_of_income: 'Treasury in years of income',
@@ -129,7 +129,7 @@ export const NUMERIC_TRIGGERS = dropEmpty<string>({
   heir_mil: 'Heir military skill',
   is_year: 'The year',
   num_of_states: 'Number of states',
-  crown_land_share: 'Crown land',
+  crown_land_share: 'Crown Land Share',
   num_of_continents: 'Continents with owned provinces',
   num_accepted_cultures: 'Accepted cultures',
   max_sailors: 'Max sailors',
@@ -157,7 +157,7 @@ export const NUMERIC_TRIGGERS = dropEmpty<string>({
   tribal_development: 'Tribal development',
   has_tax_buildings: 'Tax buildings',
   average_unrest: 'Average unrest',
-  average_autonomy: 'Average autonomy',
+  average_autonomy: 'Average Local Autonomy',
   average_effective_unrest: 'Average unrest',
   average_home_autonomy: 'Average autonomy',
   num_of_banners: 'Banners',
@@ -185,7 +185,8 @@ export const SENTENCE_TRIGGERS: Record<string, (cmp: string, count: string) => s
   years_of_income: (comparison, count) => `Has ${comparison} ${yellow(count)} years of income in the treasury`,
 };
 // numeric triggers whose value is already in percentage points
-export const PERCENT_POINT_TRIGGERS = new Set(['liberty_desire', 'local_autonomy', 'inflation', 'crown_land_share', 'average_autonomy', 'average_home_autonomy', 'mercantilism', 'war_score']);
+// the game shows crown_land_share and average_autonomy without a % ("Crown Land Share at least 60")
+export const PERCENT_POINT_TRIGGERS = new Set(['liberty_desire', 'local_autonomy', 'inflation', 'mercantilism', 'war_score']);
 // numeric triggers whose value is a fraction, shown as a percentage
 export const FRACTION_TRIGGERS = new Set(['cavalry_fraction', 'infantry_fraction', 'artillery_fraction', 'army_size_percentage', 'navy_size_percentage', 'manpower_percentage', 'sailors_percentage', 'trade_income_percentage', 'production_income_percentage', 'tax_income_percentage', 'overextension_percentage', 'religious_unity', 'army_professionalism']);
 // yes/no triggers

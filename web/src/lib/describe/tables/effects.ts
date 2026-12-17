@@ -9,9 +9,9 @@ import { fmtNum } from '../words';
 /**
  * Numeric "add" effects: key -> [label, invert, mult, unit].
  * invert: a gain is bad (shown red); mult: the value is scaled before showing (100 shows a percentage);
- * unit: a special wording (treasury, years of income / manpower / sailors).
+ * unit: a special wording (treasury, years of income / manpower / sailors), or '%' for percentage points.
  */
-type AddEffect = [label: string, invert?: boolean, mult?: number, unit?: 'treasury' | 'yoi' | 'yom' | 'yos'];
+type AddEffect = [label: string, invert?: boolean, mult?: number, unit?: 'treasury' | 'yoi' | 'yom' | 'yos' | '%'];
 export const ADD_EFFECTS = dropEmpty<AddEffect>({
   add_prestige: ['Prestige'],
   add_treasury: ['Treasury', false, undefined, 'treasury'],
@@ -63,7 +63,7 @@ export const ADD_EFFECTS = dropEmpty<AddEffect>({
   add_years_of_income: ['Years of income', false, 0, 'yoi'],
   add_yearly_manpower: ['Years of manpower', false, 0, 'yom'],
   add_yearly_sailors: ['Years of sailors', false, 0, 'yos'],
-  add_liberty_desire: ['Liberty desire', true],
+  add_liberty_desire: ['Liberty desire', true, undefined, '%'], // the game: "Lose -20.0% Liberty Desire"
   add_mandate: ['Mandate'],
   add_army_tradition_or_mil_power_never: ['Army tradition'],
   add_tribal_allegiance: ['Tribal allegiance'],

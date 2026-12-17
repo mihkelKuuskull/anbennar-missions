@@ -11,7 +11,7 @@ export const isNum = (value: unknown) => /^-?\d+(\.\d+)?$/.test(String(value));
 export const isRoot = (value: unknown) => String(value).toUpperCase() === 'ROOT';
 
 /** Scope keywords as words in a sentence */
-export const SCOPE_WORDS: Record<string, string> = { ROOT: 'us', THIS: 'this', FROM: 'From', PREV: 'the previous scope', FROMFROM: 'FromFrom', PREVPREV: 'the scope before previous' };
+export const SCOPE_WORDS: Record<string, string> = { ROOT: 'us', THIS: 'this', FROM: 'From', PREV: 'the previous scope', FROMFROM: 'FromFrom', PREVPREV: 'the scope before previous', EMPEROR: 'the Emperor' };
 
 /** A tag or scope keyword that names a country (rather than a culture, religion, …) */
 export const isCountryRef = (value: unknown) => isTag(value) || !!SCOPE_WORDS[String(value)];

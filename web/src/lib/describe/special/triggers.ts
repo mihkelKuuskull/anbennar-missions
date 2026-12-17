@@ -50,7 +50,7 @@ export const SPECIAL_TRIGGERS = dropEmpty<Special>({
   province_has_center_of_trade_of_level: (value, ctx) => li(`Has a center of trade of level ${cmp('=', ctx.neg)} ${yellow(escape(value))}`),
   // the scope country holds a spy network of `value` built by `who`
   has_spy_network_from: (value, ctx) => Array.isArray(value) ? li(`Has a spy network of ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))} from ${country(PDX.get(value, 'who'))}`) : undefined,
-  has_spy_network_in: (value, ctx) => Array.isArray(value) ? li(`Our spy network in ${country(PDX.get(value, 'who'))} is ${cmp('=', ctx.neg)} ${yellow(fmtNum(PDX.get(value, 'value')))}`) : undefined,
+  has_spy_network_in: (value, ctx) => Array.isArray(value) ? li(`${ctx.neg ? 'Do NOT have' : 'Have'} a Spy Network of at least size ${yellow(fmtNum(PDX.get(value, 'value')))} in ${country(PDX.get(value, 'who'))}`) : undefined,
   employed_advisor: (value, ctx) => {
     if (!Array.isArray(value)) {
       return undefined;

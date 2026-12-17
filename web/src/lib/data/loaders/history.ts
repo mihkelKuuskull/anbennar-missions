@@ -1,4 +1,4 @@
-// Country history (history/countries): each country's primary culture and flags at the game's start.
+// Country history (history/countries): each country's primary culture, capital, and flags, modifiers and reforms at the game's start.
 
 import { PDX, type Block } from '../../parser';
 import { inBatches, layered, parseOrWarn, readText } from '../files';
@@ -24,6 +24,7 @@ function isBeforeStart(key: string) {
 
 export async function loadHistory(progress: Progress) {
   Data.primaryCultures.clear();
+  Data.startCapitals.clear();
   Data.startFlags.clear();
   Data.startGlobalFlags.clear();
   const files = await layered('history/countries', '.txt');
@@ -40,6 +41,7 @@ function readCountryHistory(tag: string, text: string, path: string) {
     return;
   }
   let culture = PDX.get(ast, 'primary_culture');
+  let capital = PDX.get(ast, 'capital');
   const flags = new Set<string>();
   const readFlags = (block: Block) => {
     for (const node of block) {
@@ -48,6 +50,8 @@ function readCountryHistory(tag: string, text: string, path: string) {
         (node.key === 'set_global_flag' ? Data.startGlobalFlags : flags).add(condition);
       } else if (typeof node.value === 'string' && FLAG_CLEARERS[node.key]) {
         flags.delete(FLAG_CLEARERS[node.key] + '=' + node.value);
+      } else if (node.key === 'add_government_reform' && typeof node.value === 'string') {
+        flags.add('has_reform=' + node.value);
       } else if (node.key === 'add_country_modifier' && Array.isArray(node.value)) {
         const name = PDX.get(node.value, 'name');
         if (typeof name === 'string') {
@@ -60,11 +64,15 @@ function readCountryHistory(tag: string, text: string, path: string) {
   for (const node of ast) {
     if (Array.isArray(node.value) && isBeforeStart(node.key)) {
       culture = PDX.get(node.value, 'primary_culture') ?? culture;
+      capital = PDX.get(node.value, 'capital') ?? capital;
       readFlags(node.value);
     }
   }
   if (typeof culture === 'string') {
     Data.primaryCultures.set(tag, culture);
+  }
+  if (typeof capital === 'string') {
+    Data.startCapitals.set(tag, capital);
   }
   if (flags.size) {
     Data.startFlags.set(tag, flags);

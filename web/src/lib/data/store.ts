@@ -21,6 +21,10 @@ export const Data = {
   superregions: new Set<string>(),
   provincegroups: new Set<string>(),
   continents: new Set<string>(),
+  provinceArea: new Map<string, string>(),       // province id -> its area, from map/area.txt
+  areaRegion: new Map<string, string>(),         // area -> its region, from map/region.txt
+  regionSuperregion: new Map<string, string>(),  // region -> its super-region, from map/superregion.txt
+  provinceContinents: new Map<string, Set<string>>(), // province id -> the continent lists it is in, from map/continent.txt
   tradenodes: new Set<string>(),
   colonialRegions: new Set<string>(),
   advisorTypes: new Map<string, Block>(),        // advisor type -> its definition
@@ -28,7 +32,8 @@ export const Data = {
   reformTiers: new Map<string, number>(),        // government reform -> tier (1-based), from the governments' reform_levels
   cultureGroups: new Map<string, string>(),      // culture -> its culture group
   primaryCultures: new Map<string, string>(),    // tag -> primary culture at the game's start, from history/countries
-  startFlags: new Map<string, Set<string>>(),    // tag -> flags and modifiers it has at the start ("has_country_flag=x"), from history/countries
+  startCapitals: new Map<string, string>(),      // tag -> its capital's province id at the start, from history/countries
+  startFlags: new Map<string, Set<string>>(),    // tag -> flags, modifiers and reforms it has at the start ("has_country_flag=x", "has_reform=y"), from history/countries
   startGlobalFlags: new Set<string>(),           // global flags set at the start ("has_global_flag=x"), from history/countries
   eventTargets: new Map<string, TagOrigins>(),   // global event target -> the tags that save it (and what they were)
   loadTime: 0,

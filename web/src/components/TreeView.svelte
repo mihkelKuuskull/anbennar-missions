@@ -140,14 +140,32 @@
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
     const gutters = new Map<number, [number, number][]>();
     const free = (gx: number, lo: number, hi: number) => !(gutters.get(gx) || []).some(([laneLo, laneHi]) => laneLo < hi && lo < laneHi);
+    // The run across the gap above the target: arrows whose runs overlap there, and that share
+    // neither their start nor their end, would read as one line - e.g. two that cross, one heading
+    // left and one right. Each such arrow gets its own height in the gap.
+    const LANES = [0, -10, 8];
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local working data, not state
+    const runs = new Map<number, { lo: number; hi: number; x1: number; x2: number; lane: number }[]>();
+    function laneY(edge: Edge, midY: number, fromX: number) {
+      const lo = Math.min(fromX, edge.x2), hi = Math.max(fromX, edge.x2);
+      if (hi - lo < 0.5) {
+        return midY;
+      }
+      const taken = runs.get(midY) || runs.set(midY, []).get(midY)!;
+      const clash = (lane: number) => taken.some(run => run.lane === lane && run.lo < hi - 1 && lo < run.hi - 1
+        && Math.abs(run.x1 - edge.x1) > 0.5 && Math.abs(run.x2 - edge.x2) > 0.5);
+      const lane = LANES.find(offset => !clash(offset)) ?? 0;
+      taken.push({ lo, hi, x1: edge.x1, x2: edge.x2, lane });
+      return midY + lane;
+    }
     return list.map(edge => {
       const y1 = edge.source.y + 123, y2 = edge.target.y - 2;
-      const midY = y2 - (CELL_H - 123) / 2;
+      const gapY = y2 - (CELL_H - 123) / 2;
       let path;
       if (blocked(edge)) {
         const left = edge.source.x - GUT, right = edge.source.x + 103 + GUT;
         const sides = edge.target.x < edge.source.x ? [left] : edge.target.x > edge.source.x ? [right] : [right, left];
-        const lo = Math.min(y1 + 8, midY), hi = Math.max(y1 + 8, midY);
+        const lo = Math.min(y1 + 8, gapY), hi = Math.max(y1 + 8, gapY);
         let gx = sides.find(side => free(side, lo, hi)) ?? sides[0];
         const lanes = (gutters.get(gx) || gutters.set(gx, []).get(gx)!);
         // still taken: shift into the free half of the gutter, a line's width over
@@ -155,12 +173,13 @@
           gx += gx === left ? -3.5 : 3.5;
         }
         lanes.push([lo, hi]);
+        const midY = laneY(edge, gapY, gx);
         path = `M${edge.x1},${y1} V${y1 + 8} H${gx} V${midY} H${edge.x2} V${y2}`;
       }
       else {
         path = Math.abs(edge.x1 - edge.x2) < 0.5
           ? `M${edge.x1},${y1} V${y2}`
-          : `M${edge.x1},${y1} V${midY} H${edge.x2} V${y2}`;
+          : `M${edge.x1},${y1} V${laneY(edge, gapY, edge.x1)} H${edge.x2} V${y2}`;
       }
       return { from: edge.from, to: edge.to, path };
     });

@@ -24,10 +24,17 @@ export interface PoliticalMap {
 const SEA = [31, 44, 56], UNOWNED = [52, 47, 39], IMPASSABLE = [36, 32, 27], OTHER = [84, 76, 62];
 
 let cached: Promise<PoliticalMap> | null = null;
+// the countries drawn in their own colour: those with missions, set once they're known
+let coloredTags = new Set<string>();
 
-/** The map, colouring the countries in `colored`; read once until clearPoliticalMap() */
-export function loadPoliticalMap(colored: Set<string>, progress: Progress = () => {}) {
-  cached ??= readMap(colored, progress).catch(error => { cached = null; throw error; });
+/** Which countries the map draws in their own colour (the rest of the land is grey) */
+export function setMapCountries(tags: Iterable<string>) {
+  coloredTags = new Set(tags);
+}
+
+/** The map, colouring the countries given to setMapCountries(); read once until clearPoliticalMap() */
+export function loadPoliticalMap(progress: Progress = () => {}) {
+  cached ??= readMap(coloredTags, progress).catch(error => { cached = null; throw error; });
   return cached;
 }
 

@@ -1,12 +1,12 @@
 // Scope changes: owner = { … }, capital_scope = { … }, 123 = { … }, CAS = { … }, deranne_area = { … } …
 
 import { Data } from '../../data';
-import { locName, papal } from '../../localisation/names';
+import { papal } from '../../localisation/names';
 import { PDX, type Block, type PNode } from '../../parser';
 import { sub, type Ctx, type Handler } from '../context';
-import { code, li, ul, yellow } from '../html';
+import { code, li, ul } from '../html';
 import { limitAndBody, scopeList } from '../limit';
-import { country, cultureOrReligion, isNum, isTag, province, who } from '../subjects';
+import { country, cultureOrReligion, isNum, isTag, place, province, who, type PlaceKind } from '../subjects';
 import { SCOPES } from '../tables/scopes';
 import { describeBlock } from '../walk';
 
@@ -57,12 +57,16 @@ function scopeTarget(key: string): { label: string; scope?: string } | null {
 const isMapGroup = (key: string) => Data.areas.has(key) || Data.regions.has(key) || Data.superregions.has(key) || Data.provincegroups.has(key)
   || Data.continents.has(key) || Data.tradenodes.has(key) || Data.colonialRegions.has(key);
 
+/** Which kind of grouping a map group key is (areas first, as the game looks them up) */
+const placeKind = (key: string): PlaceKind => Data.areas.has(key) ? 'area' : Data.regions.has(key) ? 'region' : Data.superregions.has(key) ? 'superregion'
+  : Data.provincegroups.has(key) ? 'provincegroup' : Data.continents.has(key) ? 'continent' : Data.tradenodes.has(key) ? 'tradenode' : 'colonialregion';
+
 /** deranne_area = { … }: every province in an area, region, trade node … */
 function mapGroup(key: string, value: Block, ctx: Ctx) {
   // the game capitalises these: "Deranne Area", "Businor Region"
   const kind = Data.areas.has(key) ? 'Area' : Data.regions.has(key) ? 'Region' : Data.superregions.has(key) ? 'Super-region' : Data.tradenodes.has(key) ? 'Trade Node' : '';
   const type = String(PDX.get(value, 'type') || '').toLowerCase();
-  const name = yellow(locName(key)) + (kind ? ' ' + kind : '');
+  const name = place(placeKind(key), key) + (kind ? ' ' + kind : '');
   const { limit, body } = limitAndBody(value, ctx, 'province');
   const only: PNode | undefined = !limit && body.length === 1 && !Array.isArray(body[0].value) ? body[0] : undefined;
   if (ctx.mode === 'effect' && only) {

@@ -3,7 +3,7 @@
 import { locName, missionTitle, modifierName, personalityName } from '../../localisation/names';
 import { dropEmpty } from '../context';
 import { an, code, escape, yellow } from '../html';
-import { country, isCountryRef, isRoot, its, province, sameAs, subj } from '../subjects';
+import { country, isCountryRef, isRoot, its, place, province, sameAs, subj } from '../subjects';
 import { plural } from '../words';
 
 // numeric triggers: "<label> is at least N"
@@ -337,13 +337,13 @@ export const VALUE_TRIGGERS = dropEmpty<(value: string) => string>({
   has_climate: value => `Climate is ${yellow(locName(value))}`,
   has_winter: value => `Has ${yellow(locName(value))}`,
   has_monsoon: value => `Has ${yellow(locName(value))}`,
-  continent: value => `Is in ${yellow(locName(value))}`,
-  area: value => `Is in the ${yellow(locName(value))} area`,
-  region: value => `Is in the ${yellow(locName(value))} region`,
-  superregion: value => `Is in the ${yellow(locName(value))} super-region`,
-  colonial_region: value => `Is in ${yellow(locName(value))}`,
-  province_group: value => `Is in province group ${yellow(locName(value))}`,
-  trade_node: value => `Is in the ${yellow(locName(value))} trade node`,
+  continent: value => `Is in ${place('continent', value)}`,
+  area: value => `Is in the ${place('area', value)} area`,
+  region: value => `Is in the ${place('region', value)} region`,
+  superregion: value => `Is in the ${place('superregion', value)} super-region`,
+  colonial_region: value => `Is in ${place('colonialregion', value)}`,
+  province_group: value => `Is in province group ${place('provincegroup', value)}`,
+  trade_node: value => `Is in the ${place('tradenode', value)} trade node`,
   has_building: value => `Has a ${yellow(locName(value))}`,
   has_province_modifier: value => `Has the province modifier ${yellow(locName(value))}`,
   has_country_modifier: value => `Has the country modifier ${yellow(locName(value))}`,

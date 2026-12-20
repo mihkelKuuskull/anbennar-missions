@@ -20,7 +20,9 @@ web/                       frontend (Vite root)
     App.svelte             the window: folder bar, wiring between the parts
     components/            Sidebar (country/file list), TreeView (mission tree),
                            Details (pinned panel), EventWindow (an event, opened
-                           from Details), Tooltip (hover), Sprite
+                           from Details), MapView (start page map), MapWindow
+                           (places lit up on the map, opened from Details),
+                           MapCanvas (the zoomable map both use), Tooltip (hover), Sprite
     styles/                global and describe (script → English) styles
     lib/
       parser.ts            Paradox script parser
@@ -31,6 +33,8 @@ web/                       frontend (Vite root)
         loaders/           cultures, events, governments, history, localisation, map, scripted, sprites
         missions/          mission file loading, parsing, tag origins
         event-detail.ts    reads a whole event (text, picture, options) when it's opened
+        political-map.ts   the political map at the start, drawn from the map files
+        map-highlight.ts   the provinces a place link names, and the layer that lights them up
         event-targets.ts   finds who saves each global event target
       describe/            script → English
         walk.ts            hands each node to a handler

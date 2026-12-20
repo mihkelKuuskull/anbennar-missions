@@ -9,7 +9,15 @@
   import Sprite from './Sprite.svelte';
   import Tooltip, { type Tip } from './Tooltip.svelte';
 
-  let { id, onclose }: { id: string; onclose: () => void } = $props();
+  interface Props {
+    id: string;
+    onclose: () => void;
+    /** a place named in the event was clicked: its data-place value and the name shown */
+    onplace?: (ref: string, name: string) => void;
+    /** another window is open over this one, so Escape is that one's */
+    covered?: boolean;
+  }
+  let { id, onclose, onplace, covered = false }: Props = $props();
 
   // the events opened in this window, the shown one last
   let stack = $derived([id]);
@@ -70,6 +78,11 @@
   }
 
   function onclick(event: MouseEvent) {
+    const place = (event.target as HTMLElement).closest<HTMLElement>('[data-place]');
+    if (place?.dataset.place && onplace) {
+      onplace(place.dataset.place, place.textContent?.trim() || place.dataset.place);
+      return;
+    }
     const link = (event.target as HTMLElement).closest<HTMLElement>('[data-event]');
     if (link?.dataset.event && link.dataset.event !== current) {
       openEvent(link.dataset.event);
@@ -84,7 +97,7 @@
 
   // Escape closes this window only, not the Details panel behind it
   function onkeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
+    if (event.key === 'Escape' && !covered) {
       event.stopPropagation();
       onclose();
     }
@@ -174,6 +187,6 @@
   /* only offered when its trigger holds */
   .button.conditional { border-style: dashed; }
   /* events an effect fires open here too */
-  .window :global(.ev-link) { cursor: pointer; text-decoration: underline dotted; }
-  .window :global(.ev-link:hover) { text-decoration-style: solid; }
+  .window :global(:is(.ev-link, .pl-link)) { cursor: pointer; text-decoration: underline dotted; }
+  .window :global(:is(.ev-link, .pl-link):hover) { text-decoration-style: solid; }
 </style>

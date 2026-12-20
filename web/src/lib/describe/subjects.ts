@@ -43,9 +43,23 @@ export function province(value: unknown): string {
   const text = String(value);
   if (isNum(text)) {
     const localised = Loc.raw('PROV' + text);
-    return yellow(localised !== undefined ? Loc.format(localised) : 'province ' + text) + `<span class="dim"> (#${text})</span>`;
+    // data-place: the Details panel shows it on the map when it's clicked
+    return `<span class="y pl-link" data-place="province:${text}">${localised !== undefined ? Loc.format(localised) : 'province ' + text}</span>`
+      + `<span class="dim"> (#${text})</span>`;
   }
   return country(text);
+}
+
+/** The kinds of map grouping a place link can name, as in data-place="area:deranne_area" */
+export type PlaceKind = 'area' | 'region' | 'superregion' | 'provincegroup' | 'continent' | 'tradenode' | 'colonialregion';
+
+/** A map grouping (area, region, trade node …) as highlighted HTML; clickable when its provinces are known */
+export function place(kind: PlaceKind, key: unknown) {
+  const text = String(key);
+  const name = locName(text);
+  return Data.placeProvinces.get(kind + ':' + text)?.length
+    ? `<span class="y pl-link" data-place="${kind}:${escape(text)}">${name}</span>`
+    : yellow(name);
 }
 
 /** Sentence subject with verb agreement: ROOT -> "We have", else "Castanor has" */

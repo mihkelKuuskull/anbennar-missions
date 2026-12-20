@@ -29,6 +29,7 @@ export const Data = {
   provinceContinents: new Map<string, Set<string>>(), // province id -> the continent lists it is in, from map/continent.txt
   tradenodes: new Set<string>(),
   colonialRegions: new Set<string>(),
+  placeProvinces: new Map<string, string[]>(),   // "area:x", "region:y", "tradenode:z" … -> its province ids, from the map files
   advisorTypes: new Map<string, Block>(),        // advisor type -> its definition
   reforms: new Map<string, Block>(),             // government reform -> its definition
   reformTiers: new Map<string, number>(),        // government reform -> tier (1-based), from the governments' reform_levels

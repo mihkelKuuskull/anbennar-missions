@@ -3,7 +3,9 @@
   import { hydrateIcons, iconSpriteName } from '../lib/img/sprites';
   import { describeSection, missionDesc, missionTitleHTML } from '../lib/missions';
   import type { Mission } from '../lib/data';
+  import { placeProvinces, type HighlightGroup } from '../lib/data/map-highlight';
   import EventWindow from './EventWindow.svelte';
+  import MapWindow from './MapWindow.svelte';
   import Sprite from './Sprite.svelte';
 
   interface Props {
@@ -16,9 +18,27 @@
   const desc = $derived(missionDesc(mission));
   // the event opened from a "Trigger the event …" line, or null
   let eventId = $state<string | null>(null);
+  // the map opened from a place name, or null
+  let mapView = $state.raw<{ title: string; groups: HighlightGroup[] } | null>(null);
+
+  const PLACE_COLOR: [number, number, number] = [240, 196, 64];
+  const KIND_NAMES: Record<string, string> = { province: 'Province', area: 'Area', region: 'Region', superregion: 'Super-region',
+    provincegroup: 'Province group', continent: 'Continent', tradenode: 'Trade node', colonialregion: 'Colonial region' };
+
+  /** A place named in the text was clicked: the map with its provinces lit up */
+  function showPlace(ref: string, name: string) {
+    const kind = ref.slice(0, ref.indexOf(':'));
+    mapView = { title: name, groups: [{ label: KIND_NAMES[kind] ?? 'Place', color: PLACE_COLOR, ids: placeProvinces(ref) }] };
+  }
 
   function onclick(event: MouseEvent) {
-    const link = (event.target as HTMLElement).closest<HTMLElement>('[data-event]');
+    const target = event.target as HTMLElement;
+    const place = target.closest<HTMLElement>('[data-place]');
+    if (place?.dataset.place) {
+      showPlace(place.dataset.place, place.textContent?.trim() || place.dataset.place);
+      return;
+    }
+    const link = target.closest<HTMLElement>('[data-event]');
     if (link?.dataset.event) {
       eventId = link.dataset.event;
     }
@@ -45,7 +65,10 @@
 </aside>
 
 {#if eventId}
-  <EventWindow id={eventId} onclose={() => { eventId = null; }} />
+  <EventWindow id={eventId} covered={!!mapView} onplace={showPlace} onclose={() => { eventId = null; }} />
+{/if}
+{#if mapView}
+  <MapWindow title={mapView.title} groups={mapView.groups} onclose={() => { mapView = null; }} />
 {/if}
 
 <style>
@@ -56,7 +79,7 @@
   .head :global(img) { width: 59px; height: 63px; flex-shrink: 0; }
   .t { font-size: 17px; color: var(--gold); font-weight: 700; }
   .meta { color: var(--dim); font-size: 12px; }
-  .details :global(.ev-link) { cursor: pointer; text-decoration: underline dotted; }
-  .details :global(.ev-link:hover) { text-decoration-style: solid; }
+  .details :global(:is(.ev-link, .pl-link)) { cursor: pointer; text-decoration: underline dotted; }
+  .details :global(:is(.ev-link, .pl-link):hover) { text-decoration-style: solid; }
   h3 { color: var(--gold); font-size: 14px; margin: 14px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
 </style>

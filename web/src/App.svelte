@@ -13,7 +13,7 @@
   import Sidebar from './components/Sidebar.svelte';
   import TreeView from './components/TreeView.svelte';
   import MapView from './components/MapView.svelte';
-  import { clearPoliticalMap } from './lib/data/political-map';
+  import { clearPoliticalMap, setMapCountries } from './lib/data/political-map';
   import Details from './components/Details.svelte';
   import Tooltip from './components/Tooltip.svelte';
 
@@ -134,6 +134,7 @@
       await loadData(modFS, vanillaFS, text => { status = text; });
       chrome = await loadChrome();
       const index = buildCountryIndex();
+      setMapCountries(index.keys());
       countries = index;
       status = '';
       const last = JSON.parse(localStorage.getItem('emv-view') || 'null');

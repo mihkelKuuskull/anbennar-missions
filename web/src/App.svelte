@@ -12,6 +12,8 @@
   import { buildCountryIndex, seriesFor, defaultOrigin, branchesFor } from './lib/missions';
   import Sidebar from './components/Sidebar.svelte';
   import TreeView from './components/TreeView.svelte';
+  import MapView from './components/MapView.svelte';
+  import { clearPoliticalMap } from './lib/data/political-map';
   import Details from './components/Details.svelte';
   import Tooltip from './components/Tooltip.svelte';
 
@@ -127,6 +129,7 @@
     busy = true;
     failed = false;
     clearSprites();
+    clearPoliticalMap();
     try {
       await loadData(modFS, vanillaFS, text => { status = text; });
       chrome = await loadChrome();
@@ -153,10 +156,20 @@
   function showCountry(tag: string) {
     setRootTag(tag);
     view = tag;
+    tip = null;
     localStorage.setItem('emv-view', JSON.stringify({ type: 'country', key: tag }));
     if (selected && !shown.has(selected)) {
       selected = null;
     }
+  }
+
+  /** Back to the map, with no country picked */
+  function clearCountry() {
+    setRootTag(null);
+    view = null;
+    selected = null;
+    tip = null;
+    localStorage.removeItem('emv-view');
   }
 
   function pickOrigin(originTag: string | null) {
@@ -271,7 +284,15 @@
 </header>
 
 <main class="layout">
-  <Sidebar bind:this={sidebar} {countries} active={view} onpick={showCountry} />
+  <Sidebar bind:this={sidebar} {countries} active={view} onpick={showCountry} onclear={clearCountry} />
+  {#if !view}
+    {#key countries}
+      <MapView {countries} onpick={showCountry}
+        ontip={(html, event) => { tip = { html, x: event.clientX, y: event.clientY, hint: '' }; }}
+        onmovetip={moveTip}
+        onhidetip={() => { tip = null; }} />
+    {/key}
+  {:else}
   <TreeView tag={view} {series} {shown} {selected} {zoom} {chrome}
     origins={country?.origins ?? []} {origin} hasBase={!!country?.entries.some(entry => !entry.origins)} onorigin={pickOrigin}
     {branches} {branch} onbranch={pickBranch}
@@ -279,6 +300,7 @@
     ontip={(html, event) => { tip = { html, x: event.clientX, y: event.clientY }; }}
     onmovetip={moveTip}
     onhidetip={() => { tip = null; }} />
+  {/if}
   {#if selectedMission}
     <Details mission={selectedMission} onclose={clearSelection} />
   {/if}

@@ -12,7 +12,7 @@ const FLAG_CLEARERS: Record<string, string> = { clr_country_flag: 'has_country_f
 /** The game's start date: history entries dated up to it already apply */
 const START_DATE = [1444, 11, 11];
 
-function isBeforeStart(key: string) {
+export function isBeforeStart(key: string) {
   const match = key.match(/^(\d+)\.(\d+)\.(\d+)$/);
   if (!match) {
     return false;

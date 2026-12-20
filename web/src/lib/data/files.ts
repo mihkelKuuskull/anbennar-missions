@@ -43,7 +43,7 @@ export async function readModDescriptor() {
   Data.replacePaths = PDX.getAll(ast, 'replace_path').map(String);
 }
 
-function isReplaced(dir: string) {
+export function isReplaced(dir: string) {
   return Data.replacePaths.some(replacePath => dir.toLowerCase().replace(/\/$/, '') === replacePath.toLowerCase().replace(/\/$/, ''));
 }
 

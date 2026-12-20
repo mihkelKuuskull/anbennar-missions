@@ -7,8 +7,10 @@
     /** the tag being shown */
     active: string | null;
     onpick: (tag: string) => void;
+    /** the shown country was clicked again: back to the map */
+    onclear: () => void;
   }
-  let { countries, active, onpick }: Props = $props();
+  let { countries, active, onpick, onclear }: Props = $props();
   let query = $state('');
   let input: HTMLInputElement;
 
@@ -35,7 +37,8 @@
       <div class="listhead">Countries with missions ({visible.length})</div>
       {#each visible as entry (entry.tag)}
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="item" class:active={active === entry.tag} onclick={() => onpick(entry.tag)}>
+        <div class="item" class:active={active === entry.tag} title={active === entry.tag ? 'Click again to go back to the map' : null}
+          onclick={() => active === entry.tag ? onclear() : onpick(entry.tag)}>
           <span class="n">{entry.name} <span class="dim">{entry.tag}</span></span><span class="c">{entry.count}</span>
         </div>
       {/each}

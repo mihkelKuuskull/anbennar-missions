@@ -55,7 +55,6 @@
       <Sprite name={iconSpriteName(mission.icon) || iconSpriteName('mission_placeholder')} />
       <div>
         <div class="t">{@html missionTitleHTML(mission)}</div>
-        <div class="meta">{mission.name} · {mission.series.name} · slot {mission.series.slot}, row {mission.position}<br>{mission.series.file?.path}</div>
       </div>
     </div>
     {#if desc}<div class="tt-desc">{@html desc}</div>{/if}
@@ -78,7 +77,6 @@
   /* the icon is drawn by <Sprite>, so it's outside this component's scope */
   .head :global(img) { width: 59px; height: 63px; flex-shrink: 0; }
   .t { font-size: 17px; color: var(--gold); font-weight: 700; }
-  .meta { color: var(--dim); font-size: 12px; }
   .details :global(:is(.ev-link, .pl-link)) { cursor: pointer; text-decoration: underline dotted; }
   .details :global(:is(.ev-link, .pl-link):hover) { text-decoration-style: solid; }
   h3 { color: var(--gold); font-size: 14px; margin: 14px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }

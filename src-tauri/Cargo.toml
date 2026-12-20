@@ -1,6 +1,6 @@
 [package]
 name = "anbennar-mission-viewer"
-version = "1.10.0"
+version = "1.11.0"
 description = "Anbennar Mission Viewer"
 edition = "2021"
 

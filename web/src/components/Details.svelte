@@ -3,6 +3,7 @@
   import { hydrateIcons, iconSpriteName } from '../lib/img/sprites';
   import { describeSection, missionDesc, missionTitleHTML } from '../lib/missions';
   import type { Mission } from '../lib/data';
+  import EventWindow from './EventWindow.svelte';
   import Sprite from './Sprite.svelte';
 
   interface Props {
@@ -13,13 +14,23 @@
   let body: HTMLElement | undefined;
 
   const desc = $derived(missionDesc(mission));
+  // the event opened from a "Trigger the event …" line, or null
+  let eventId = $state<string | null>(null);
+
+  function onclick(event: MouseEvent) {
+    const link = (event.target as HTMLElement).closest<HTMLElement>('[data-event]');
+    if (link?.dataset.event) {
+      eventId = link.dataset.event;
+    }
+  }
 
   $effect(() => { void mission; hydrateIcons(body); });
 </script>
 
 <aside class="details">
   <button class="close" title="Close" onclick={onclose}>×</button>
-  <div bind:this={body}>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div bind:this={body} {onclick}>
     <div class="head">
       <Sprite name={iconSpriteName(mission.icon) || iconSpriteName('mission_placeholder')} />
       <div>
@@ -33,6 +44,10 @@
   </div>
 </aside>
 
+{#if eventId}
+  <EventWindow id={eventId} onclose={() => { eventId = null; }} />
+{/if}
+
 <style>
   .details { width: 440px; min-width: 300px; background: var(--panel); border-left: 1px solid var(--line); overflow: auto; position: relative; padding: 14px 16px 40px; }
   .close { position: absolute; right: 8px; top: 8px; padding: 0 8px; font-size: 18px; }
@@ -41,5 +56,7 @@
   .head :global(img) { width: 59px; height: 63px; flex-shrink: 0; }
   .t { font-size: 17px; color: var(--gold); font-weight: 700; }
   .meta { color: var(--dim); font-size: 12px; }
+  .details :global(.ev-link) { cursor: pointer; text-decoration: underline dotted; }
+  .details :global(.ev-link:hover) { text-decoration-style: solid; }
   h3 { color: var(--gold); font-size: 14px; margin: 14px 0 4px; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
 </style>

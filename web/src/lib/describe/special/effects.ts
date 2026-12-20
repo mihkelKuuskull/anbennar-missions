@@ -168,11 +168,24 @@ export const SPECIAL_EFFECTS = dropEmpty<Special>({
   random_owned_province: undefined,
 });
 
-/** "Set variable x to 5" and the like, dimmed (script bookkeeping) */
+// a negative change reads the other way round: "Increase … by -5" is "Decrease … by 5"
+const OPPOSITE: Record<string, string> = { Increase: 'Decrease', Decrease: 'Increase' };
+
+/**
+ * "Decrease Toiling Souls by 100000" for a variable the mod gives a name (the player sees it), else
+ * "Set variable x to 5" and the like, dimmed (script bookkeeping)
+ */
 function variableEffect(verb: string, joiner: string): Special {
   return value => {
     const [name, amount] = varPair(value);
-    return li(`<span class="dim">${verb} variable ${code(name)} ${joiner} ${escape(amount)}</span>`);
+    const localised = Loc.raw(name);
+    if (localised === undefined) {
+      return li(`<span class="dim">${verb} variable ${code(name)} ${joiner} ${escape(amount)}</span>`);
+    }
+    const flip = OPPOSITE[verb] && /^-\d/.test(amount);
+    // no amount: it comes from another variable (which = a which = b)
+    const by = amount ? ` ${joiner} ${yellow(fmtNum(flip ? amount.slice(1) : amount))}` : '';
+    return li(`${flip ? OPPOSITE[verb] : verb} ${yellow(Loc.format(localised))}${by}`);
   };
 }
 
@@ -188,7 +201,8 @@ function eventEffect(value: Value, kind: string) {
   if (randomDelay) {
     html += ` (plus up to ${days(randomDelay)})`;
   }
-  return li(html + ` <span class="dim">(${escape(id)})</span>`);
+  // no id after it: an event without a title is already shown by its id
+  return li(html);
 }
 
 /** " named X (adm 3, dip 2, …)" for a new ruler, heir or leader */

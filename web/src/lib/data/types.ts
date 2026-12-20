@@ -49,4 +49,4 @@ export interface SpriteDef { tex: string; frames: number; src: Source }
 /** A scripted trigger / effect; `cache` holds its expansions per argument set */
 export interface ScriptedDef { text: string; file: string; block: Block; cache?: Map<string, Block> }
 
-export interface GameEvent { title: string; desc: string | null; file: string }
+export interface GameEvent { title: string; desc: string | null; file: string; src: Source }

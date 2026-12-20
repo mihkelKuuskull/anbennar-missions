@@ -19,7 +19,8 @@ web/                       frontend (Vite root)
     main.ts                entry point
     App.svelte             the window: folder bar, wiring between the parts
     components/            Sidebar (country/file list), TreeView (mission tree),
-                           Details (pinned panel), Tooltip (hover), Sprite
+                           Details (pinned panel), EventWindow (an event, opened
+                           from Details), Tooltip (hover), Sprite
     styles/                global and describe (script → English) styles
     lib/
       parser.ts            Paradox script parser
@@ -29,6 +30,7 @@ web/                       frontend (Vite root)
         index.ts           runs the loaders below
         loaders/           cultures, events, governments, history, localisation, map, scripted, sprites
         missions/          mission file loading, parsing, tag origins
+        event-detail.ts    reads a whole event (text, picture, options) when it's opened
         event-targets.ts   finds who saves each global event target
       describe/            script → English
         walk.ts            hands each node to a handler

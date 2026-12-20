@@ -69,7 +69,8 @@ export const anyValue = (value: unknown) => isCountryRef(value) ? country(value)
 export function eventName(id: unknown) {
   const event = Data.events.get(String(id));
   if (event && Loc.raw(event.title) !== undefined) {
-    return yellow(Loc.format(Loc.raw(event.title)));
+    // data-event: the Details panel opens the event when it's clicked
+    return `<span class="y ev-link" data-event="${escape(String(id))}">${Loc.format(Loc.raw(event.title))}</span>`;
   }
   return code(id);
 }

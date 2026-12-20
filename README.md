@@ -26,6 +26,9 @@ Click a mission to pin its description, requirements and rewards:
 
 ![Mission details panel](img/details-example.png)
 
+In the panel, click an event a reward triggers to open it as the game shows it: hover an option to see
+what it does, click it to go on to the event it fires.
+
 The country header shows its race, the magic schools its missions ask for, and whether it uses artificery:
 
 ![Country header](img/chips.png)

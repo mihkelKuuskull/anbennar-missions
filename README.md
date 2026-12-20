@@ -33,5 +33,10 @@ The country header shows its race, the magic schools its missions ask for, and w
 
 ![Country header](img/chips.png)
 
+
+It possible to see what the mission reward looks like if it's an event. 
+
+![Event](img/event.png)
+![Event details](img/eventdetails.png)
 ---
 Want to change the code? See [DEVELOPMENT.md](DEVELOPMENT.md).

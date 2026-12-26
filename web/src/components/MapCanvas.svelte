@@ -16,7 +16,7 @@
     onhover: (id: number, event: MouseEvent) => void;
     /** the mouse left the map, or started dragging it */
     onleave: () => void;
-    onpick?: (id: number) => void;
+    onpick?: (id: number, event: MouseEvent) => void;
   }
   let { map, highlight = null, focus = null, pointer = false, onhover, onleave, onpick }: Props = $props();
 
@@ -44,19 +44,22 @@
   // the highlight layer, over its part of the map
   $effect(() => {
     if (highlight && overlay) {
-      overlay.getContext('2d')?.drawImage(highlight.canvas, 0, 0);
+      // the canvas keeps the last layer when the new one has the same size
+      const context = overlay.getContext('2d');
+      context?.clearRect(0, 0, highlight.width, highlight.height);
+      context?.drawImage(highlight.canvas, 0, 0);
     }
   });
 
   /** The smallest zoom: the whole map in view */
   const minScale = () => viewport ? Math.min(viewport.clientWidth / map.width, viewport.clientHeight / map.height) : 1;
 
-  /** Show the focus (with room around it), or the whole map */
-  export function fit(whole = false) {
+  /** Show a part of the map (the focus unless another is given) with room around it, or the whole map */
+  export function fit(whole = false, part = focus) {
     if (!viewport) {
       return;
     }
-    const box = !whole && focus;
+    const box = !whole && part;
     if (!box) {
       scale = minScale();
       left = (viewport.clientWidth - map.width * scale) / 2;
@@ -141,7 +144,7 @@
     drag = null;
     const id = wasClick ? provinceAt(event) : 0;
     if (id) {
-      onpick?.(id);
+      onpick?.(id, event);
     }
   }
 

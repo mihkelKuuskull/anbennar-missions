@@ -22,12 +22,15 @@ web/                       frontend (Vite root)
                            Details (pinned panel), EventWindow (an event, opened
                            from Details), MapView (start page map), MapWindow
                            (places lit up on the map, opened from Details),
-                           MapCanvas (the zoomable map both use), Tooltip (hover), Sprite
+                           MissionMap (every province its missions want taken,
+                           opened from the country header),
+                           MapCanvas (the zoomable map they all use), Tooltip (hover), Sprite
     styles/                global and describe (script → English) styles
     lib/
       parser.ts            Paradox script parser
       fs.ts                asks the Rust side to list and read files
       missions.ts          country index, required/unlocked missions, tooltip text
+      mission-provinces.ts which provinces a mission wants taken
       data/                loads game and mod files into the Data store
         index.ts           runs the loaders below
         loaders/           cultures, events, governments, history, localisation, map, scripted, sprites

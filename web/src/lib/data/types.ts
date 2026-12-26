@@ -14,6 +14,8 @@ export interface Mission {
   position: number;
   /** names of the missions that must be completed first */
   required: string[];
+  /** conditions for the provinces the game lights up on its map for this mission */
+  highlight: Value | undefined;
   trigger: Value | undefined;
   effect: Value | undefined;
   aiWeight: Value | undefined;

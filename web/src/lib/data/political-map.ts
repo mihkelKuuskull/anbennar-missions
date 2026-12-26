@@ -3,11 +3,14 @@
 // own colour; the rest of the land is grey. Read the first time the map is shown, then kept until the next load.
 
 import type { AppFS } from '../fs';
-import { PDX } from '../parser';
+import { PDX, type Block } from '../parser';
 import { forEachScriptFile, inBatches, isReplaced, layered, parseOrWarn, readText, yieldUI } from './files';
 import { isBeforeStart } from './loaders/history';
 import { Data } from './store';
 import type { Progress } from './types';
+
+/** What a province's history says about it at the start */
+export interface ProvinceStart { owner?: string; culture?: string; religion?: string; trade_goods?: string }
 
 export interface PoliticalMap {
   width: number;
@@ -16,8 +19,12 @@ export interface PoliticalMap {
   pixels: Uint16Array | Uint32Array;
   /** province id -> the tag that owns it at the start */
   owners: Map<number, string>;
+  /** province id -> its history at the start */
+  provinces: Map<number, ProvinceStart>;
   /** sea and lake provinces */
   water: Set<number>;
+  /** wasteland nobody can own */
+  impassable: Set<number>;
   canvas: HTMLCanvasElement;
 }
 
@@ -85,7 +92,8 @@ async function readMap(colored: Set<string>, progress: Progress): Promise<Politi
   const { width, height, pixels } = await readProvinceBitmap(new Uint8Array(bmp), colorToId, maxId);
 
   progress('Province owners');
-  const owners = await readOwners(progress);
+  const provinces = await readProvinces(progress);
+  const owners = new Map([...provinces].flatMap(([id, { owner }]): [number, string][] => owner ? [[id, owner.toUpperCase()]] : []));
   const colors = await readCountryColors(new Set([...owners.values()].filter(tag => colored.has(tag))));
 
   progress('Drawing the map');
@@ -132,7 +140,7 @@ async function readMap(colored: Set<string>, progress: Progress): Promise<Politi
     }
   }
   context.putImageData(image, 0, 0);
-  return { width, height, pixels, owners, water, canvas };
+  return { width, height, pixels, owners, provinces, water, impassable, canvas };
 }
 
 /** The province id under each pixel of a 24-bit provinces.bmp */
@@ -164,9 +172,9 @@ async function readProvinceBitmap(bytes: Uint8Array, colorToId: Map<number, numb
   return { width, height, pixels };
 }
 
-/** province id -> owner at the start: the file's owner, then any dated change up to the start date */
-async function readOwners(progress: Progress) {
-  const owners = new Map<number, string>();
+/** province id -> its owner, culture … at the start: the file's own, then any dated change up to the start date */
+async function readProvinces(progress: Progress) {
+  const provinces = new Map<number, ProvinceStart>();
   const files = (await layered('history/provinces', '.txt')).filter(file => /^\d+/.test(file.path.split('/').pop()!));
   await inBatches(files, 64,
     file => readText(file.fs, file.path),
@@ -175,18 +183,25 @@ async function readOwners(progress: Progress) {
       if (!ast) {
         return;
       }
-      let owner = PDX.get(ast, 'owner');
+      const province: ProvinceStart = {};
+      const read = (block: Block) => {
+        for (const key of ['owner', 'culture', 'religion', 'trade_goods'] as const) {
+          const value = PDX.get(block, key);
+          if (typeof value === 'string') {
+            province[key] = value;
+          }
+        }
+      };
+      read(ast);
       for (const node of ast) {
         if (Array.isArray(node.value) && isBeforeStart(node.key)) {
-          owner = PDX.get(node.value, 'owner') ?? owner;
+          read(node.value);
         }
       }
-      if (typeof owner === 'string') {
-        owners.set(parseInt(file.path.split('/').pop()!), owner.toUpperCase());
-      }
+      provinces.set(parseInt(file.path.split('/').pop()!), province);
     },
     done => progress(`Province owners ${done}/${files.length}`));
-  return owners;
+  return provinces;
 }
 
 /** tag -> its map colour, from its country file (common/countries, named in common/country_tags) */

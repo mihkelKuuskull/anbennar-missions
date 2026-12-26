@@ -1,10 +1,13 @@
 <!-- The country header and its mission tree: columns of missions with arrows between them. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { Data, type Mission, type Series } from '../lib/data';
   import { texture } from '../lib/img/textures';
   import { iconSpriteName, type Chrome } from '../lib/img/sprites';
   import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces, seriesRows, type Branch } from '../lib/missions';
   import { Loc } from '../lib/localisation';
+  import { missionProvinces } from '../lib/mission-provinces';
+  import MissionMap from './MissionMap.svelte';
   import Sprite from './Sprite.svelte';
 
   interface Props {
@@ -200,6 +203,20 @@
   // magic schools and artificery the shown missions ask for, as header chips
   const magic = $derived(magicNeeds(series));
   const titles = (names: string[]) => names.map(name => { const mission = Data.missionIndex.get(name); return '• ' + (mission ? missionTitle(mission) : name); }).join('\n');
+  // the missions top row first, for the conquest map, and whether any of them wants provinces taken
+  const inOrder = $derived([...tree.items].sort((left, right) => left.y - right.y || left.x - right.x).map(it => it.mission));
+  const hasMap = $derived(!!tag && inOrder.some(mission => missionProvinces(mission, tag)));
+  let mapOpen = $state(false);
+  let scroller = $state<HTMLElement>();
+
+  /** A mission picked on the map: select it and bring it into view */
+  async function onmappick(name: string) {
+    mapOpen = false;
+    onselect(name);
+    await tick(); // the Details panel opening narrows the tree
+    scroller?.querySelector(`.mission[data-m="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'center', inline: 'center' });
+  }
+
   const cap = (text: string) => text[0].toUpperCase() + text.slice(1);
   const artificeTip = $derived.by(() => {
     const { unlocks, requires } = magic.artificery;
@@ -282,6 +299,9 @@
       <span>{#await flag then url}{#if url}<img src={url} alt="" style="height: 28px">{/if}{/await}</span>
       <h2>{countryName(tag)}</h2>
       <span class="dim">{tag}</span>
+      {#if hasMap}
+        <button title="Show the provinces these missions want you to take on the map" onclick={() => { mapOpen = true; }}>Conquest map</button>
+      {/if}
       {#if races}
         <span class="needs" title="Primary culture at the start: {locName(races.culture)}{races.group ? ` (${locName(races.group)})` : ''}">
           {#each races.races as race (race.key)}<span class="chip race">{race.name}</span>{/each}
@@ -320,7 +340,7 @@
     {/if}
   </div>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="scroll" onclick={onbackgroundclick}>
+  <div class="scroll" bind:this={scroller} onclick={onbackgroundclick}>
     {#if !tag}
       <div class="welcome">
         <h1>Anbennar Mission Viewer</h1>
@@ -364,6 +384,10 @@
     {/if}
   </div>
 </section>
+
+{#if mapOpen && tag}
+  <MissionMap {tag} {origin} missions={inOrder} onpick={onmappick} onclose={() => { mapOpen = false; }} />
+{/if}
 
 <style>
   .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }

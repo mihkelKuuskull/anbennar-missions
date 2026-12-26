@@ -4,7 +4,15 @@ import type { PoliticalMap } from './political-map';
 import { Data } from './store';
 
 /** A set of provinces drawn in one colour, with its name in the map's legend */
-export interface HighlightGroup { label: string; color: [number, number, number]; ids: number[] }
+export interface HighlightGroup {
+  label: string;
+  color: [number, number, number];
+  ids: number[];
+  /** how strongly the provinces are tinted, 0 (only the outline) to 1; default 0.45 */
+  tint?: number;
+  /** how bright the map's own colours stay under the tint, 0 to 1 (the default) */
+  base?: number;
+}
 
 /** The highlight layer: a canvas covering only the box around the lit provinces, placed at (x, y) on the map */
 export interface Highlight { canvas: HTMLCanvasElement; x: number; y: number; width: number; height: number }
@@ -101,10 +109,10 @@ export function drawHighlight(map: PoliticalMap, groups: HighlightGroup[]): High
       const [red, green, blue] = groups[group].color;
       const at = (y * width + x) * 4;
       const edge = groupAt(mapX - 1, mapY) !== group || groupAt(mapX + 1, mapY) !== group || groupAt(mapX, mapY - 1) !== group || groupAt(mapX, mapY + 1) !== group;
-      const mix = edge ? 1 : 0.45;
-      out[at] = base[at] + (red - base[at]) * mix;
-      out[at + 1] = base[at + 1] + (green - base[at + 1]) * mix;
-      out[at + 2] = base[at + 2] + (blue - base[at + 2]) * mix;
+      const mix = edge ? 1 : groups[group].tint ?? 0.45, bright = groups[group].base ?? 1;
+      out[at] = base[at] * bright * (1 - mix) + red * mix;
+      out[at + 1] = base[at + 1] * bright * (1 - mix) + green * mix;
+      out[at + 2] = base[at + 2] * bright * (1 - mix) + blue * mix;
       out[at + 3] = 255;
     }
   }

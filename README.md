@@ -28,8 +28,9 @@ Click a mission to pin its description, requirements and rewards:
 
 Click a province, area, region or other place named in the panel to see it lit up on the map.
 
-In the panel, click an event a reward triggers to open it as the game shows it: hover an option to see
-what it does, click it to go on to the event it fires.
+**Conquest map** in the country header shows every province the country's missions want it to take, and the ones where only
+some are needed (any 15 of a region).
+![Conquest map](img/conquest-map.png)
 
 The country header shows its race, the magic schools its missions ask for, and whether it uses artificery:
 

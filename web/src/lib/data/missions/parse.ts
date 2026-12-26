@@ -62,6 +62,7 @@ function parseMission(node: PNode, block: Block, text: string, series: Series, l
     icon: PDX.get(block, 'icon'),
     position: position != null && /^\d+$/.test(String(position)) ? parseInt(String(position)) : lastPosition + 1,
     required: Array.isArray(required) ? PDX.bareValues(required) : [],
+    highlight: PDX.get(block, 'provinces_to_highlight'),
     trigger: PDX.get(block, 'trigger'),
     effect: PDX.get(block, 'effect'),
     aiWeight: PDX.get(block, 'ai_weight'),

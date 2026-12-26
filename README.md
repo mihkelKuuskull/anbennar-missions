@@ -1,13 +1,13 @@
 # Anbennar Mission Viewer
 
-See any country's mission tree from Anbennar (or another Europa Universalis IV mod)
+See any country's mission tree from Anbennar
 outside the game, with every requirement and reward written in **plain English**.
 
 Based on [EMV](https://github.com/mati-k/EMV) by mati-k.
 
 ## Get it
-**[Download the latest version from the Releases page](../../releases/latest)**: grab `anbennar-mission-viewer.exe`.
-It's a single file, nothing to install. Needs Windows 10 or 11.
+**[Download the latest version from the Releases page](../../releases/latest)**: grab `anbennar-mission-viewer.exe`.  
+It's a single file, nothing to install.
 
 ## Use it
 1. Run the exe. It finds EU4 and Anbennar (Steam Workshop or your EU4 `mod` folder) on its own and loads them.

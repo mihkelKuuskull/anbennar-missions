@@ -6,16 +6,17 @@ outside the game, with every requirement and reward written in **plain English**
 Based on [EMV](https://github.com/mati-k/EMV) by mati-k.
 
 ## Get it
-**[Download the latest version from the Releases page](../../releases/latest)**: grab `anbennar-mission-viewer.exe`.  
-It's a single file, nothing to install.
+1. **[Go to "Releases" page](../../releases/latest)**
+2. Download `anbennar-mission-viewer.exe`
 
 ## Use it
-1. Run the exe. It finds EU4 and Anbennar (Steam Workshop or your EU4 `mod` folder) on its own and loads them.
+1. Run the exe. It finds EU4 and Anbennar (Steam Workshop) on its own and loads them.
 2. If it can't find one, or you want another mod, click **Change…** next to **EU4 folder** or **Mod folder**
    (later on they're under **Folders ▾** at the top). The mod folder is the one with `missions` and `localisation` inside.
 
-Windows may say "Windows protected your PC" the first time, because the exe isn't signed:
-click **More info → Run anyway**.
+Windows may say "Windows protected your PC" the first time, because the exe isn't signed.  
+Click **More info → Run anyway**.  
+If you have "Smart App control" enabled, then gotta turn it off before starting this app.
 
 ## Screenshots
 Hover a mission to see what it needs:

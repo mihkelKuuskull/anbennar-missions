@@ -32,7 +32,7 @@
     const races = countryRaces(tag);
     const race = races ? races.races.map(entry => entry.name).join(', ') : '';
     const culture = races ? Loc.plain(Loc.raw(races.culture) || races.culture) : '';
-    return `<div class="maptip"><b>${Loc.escape(countryName(tag))}</b> <span class="dim">${tag}</span></div>`
+    return `<div class="maptip"><span class="ticon flag" data-flag="${tag}"></span> <b>${Loc.escape(countryName(tag))}</b></div>`
       + (race ? `<div>Race: <span class="y">${Loc.escape(race)}</span>${culture ? ` <span class="dim">(${Loc.escape(culture)})</span>` : ''}</div>` : '')
       + (countries.has(tag) ? '<div class="dim">Click to see its missions</div>' : '<div class="dim">No missions of its own</div>');
   }

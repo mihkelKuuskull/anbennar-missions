@@ -18,6 +18,19 @@ export function spriteURL(name: string, frame = 0) {
   return cache.get(key)!;
 }
 
+/** The 0-based frame of GFX_ruler_race_icon (the diplomacy view's strip, one 20px frame per race) for a race key */
+const RACE_FRAMES: Record<string, number> = {
+  halfling: 1, dwarven: 2, gnomish: 3, orcish: 4, kobold: 5, half_orcish: 6, human: 7, gnollish: 8, ruinborn: 9,
+  goblin: 10, harpy: 11, troll: 12, half_elven: 13, harimari: 14, hobgoblin: 15, centaur: 16, ogre: 17,
+  lizardfolk: 18, elven: 19, mechanim: 20,
+};
+export const RACE_ICON = 'GFX_ruler_race_icon';
+
+/** The strip frame for a race key, or undefined when the strip has none for it */
+export function raceFrame(key: string): number | undefined {
+  return RACE_FRAMES[key];
+}
+
 /** The sprite name for a mission's `icon`, or null */
 export function iconSpriteName(icon: unknown) {
   if (!icon || typeof icon !== 'string') {

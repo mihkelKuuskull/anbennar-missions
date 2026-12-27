@@ -3,7 +3,7 @@
   import { tick } from 'svelte';
   import { Data, type Mission, type Series } from '../lib/data';
   import { texture } from '../lib/img/textures';
-  import { iconSpriteName, type Chrome } from '../lib/img/sprites';
+  import { iconSpriteName, raceFrame, RACE_ICON, type Chrome } from '../lib/img/sprites';
   import { countryName, missionTitle, ancestors, descendants, missionTooltip, magicNeeds, SCHOOL_LEVELS, countryRaces, seriesRows, type Branch } from '../lib/missions';
   import { Loc } from '../lib/localisation';
   import { missionProvinces } from '../lib/mission-provinces';
@@ -304,7 +304,10 @@
       {/if}
       {#if races}
         <span class="needs" title="Primary culture at the start: {locName(races.culture)}{races.group ? ` (${locName(races.group)})` : ''}">
-          {#each races.races as race (race.key)}<span class="chip race">{race.name}</span>{/each}
+          {#each races.races as race (race.key)}
+            {@const frame = raceFrame(race.key)}
+            <span class="chip race">{#if frame !== undefined}<Sprite class="race-icon" name={RACE_ICON} {frame} />{/if}{race.name}</span>
+          {/each}
         </span>
       {/if}
       {#if magic.schools.size}
@@ -398,7 +401,8 @@
   .chip { padding: 1px 7px; border-radius: 10px; font-size: 12px; border: 1px solid var(--line); background: #0005; cursor: default; white-space: nowrap; }
   .chip b { margin-left: 4px; color: var(--gold); }
   .chip.school { border-color: #5b4b8a; color: #cdbdf5; }
-  .chip.race { border-color: #3f7a5a; color: #a8e0bf; }
+  .chip.race { border-color: #3f7a5a; color: #a8e0bf; display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 5px; }
+  .chip :global(.race-icon) { width: 20px; height: 20px; }
   .chip.artifice { border-color: #8a6a3a; color: #f0c88a; }
   .origin { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }
   .branches { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--dim); font-size: 13px; }

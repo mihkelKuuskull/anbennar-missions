@@ -1,5 +1,6 @@
 <!-- The map with every province a country's missions want taken, opened from the country header. Hover a mission in the
-     list to see only its provinces, or a province to see which missions want it; click either to go to the mission. -->
+     list to see only its provinces, or a province to see which missions want it; click either to see the mission's
+     details over the map, with a button to go to it in the tree. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { boxOf, drawHighlight, type HighlightGroup } from '../lib/data/map-highlight';
@@ -8,6 +9,7 @@
   import { Loc } from '../lib/localisation';
   import { isOptional, missionProvinces, type MissionProvinces, type Need } from '../lib/mission-provinces';
   import { countryName, missionTitle } from '../lib/missions';
+  import Details from './Details.svelte';
   import MapCanvas from './MapCanvas.svelte';
   import Tooltip, { type Tip } from './Tooltip.svelte';
 
@@ -32,6 +34,8 @@
   let view = $state<{ fit(whole?: boolean, part?: ReturnType<typeof boxOf>): void }>();
   /** the mission hovered in the list: only its provinces are lit */
   let hoveredMission = $state.raw<MissionProvinces | null>(null);
+  /** the mission clicked: its details show over the map, and its provinces stay lit when nothing is hovered */
+  let detail = $state.raw<MissionProvinces | null>(null);
   let hovered = $state(0);
   let tip = $state<Tip | null>(null);
   /** the missions to choose from after a click on a province more than one wants */
@@ -100,9 +104,10 @@
       { label: 'Some of these', color: TAKE, ids: ids.filter(id => !isFirm(id)), tint: 0.25, base: 0.4 },
       { label: 'To take', color: TAKE, ids: ids.filter(isFirm), tint: 0.65, base: 0.6 },
     ];
-    if (hoveredMission) {
-      const mission = wanted.find(({ entry }) => entry === hoveredMission);
-      return takeGroups(mission?.take ?? [], id => !isOptional(hoveredMission!, id));
+    const focused = hoveredMission ?? detail;
+    if (focused) {
+      const mission = wanted.find(({ entry }) => entry === focused);
+      return takeGroups(mission?.take ?? [], id => !isOptional(focused, id));
     }
     return takeGroups(allTake, id => firm.has(id));
   });
@@ -126,7 +131,7 @@
       `<div><span style="color:${rgb(TAKE)}">■</span> ${title(entry)}${needNote(entry, id)}</div>`;
     return `<div><b>${name !== undefined ? Loc.format(name) : 'Province ' + id}</b> <span class="dim">#${id}</span></div>`
       + (map?.water.has(id) ? '<div class="dim">Sea or lake</div>'
-        : `<div>Owner at the start: ${owner ? `<span class="y">${Loc.escape(countryName(owner))}</span> <span class="dim">${owner}</span>` : '<span class="dim">nobody</span>'}</div>`)
+        : `<div>Owner at the start: ${owner ? `<span class="ticon flag" data-flag="${owner}"></span> <span class="y">${Loc.escape(countryName(owner))}</span>` : '<span class="dim">nobody</span>'}</div>`)
       + (entries.length ? '<div class="dim" style="margin-top:6px">Wanted by:</div>' + entries.slice(0, MAX_TIP).map(line).join('') : '')
       + (entries.length > MAX_TIP ? `<div class="dim">and ${entries.length - MAX_TIP} more</div>` : '');
   }
@@ -148,12 +153,19 @@
     tip = null;
   }
 
+  /** A mission clicked on the map or in the list: its details open over the map */
+  function showDetail(entry: MissionProvinces) {
+    menu = null;
+    onleave();
+    detail = entry;
+  }
+
   function onprovince(id: number, event: MouseEvent) {
     const entries = byProvince.get(id) ?? [];
     if (menu || !entries.length) {
       menu = null;
     } else if (entries.length === 1) {
-      onpick(entries[0].mission.name);
+      showDetail(entries[0]);
     } else {
       onleave();
       menu = { x: event.clientX, y: event.clientY, entries };
@@ -174,12 +186,14 @@
     }
   }
 
-  // Escape closes the menu, then this window, not the panel behind it
+  // Escape closes the menu, then the details, then this window, not the panel behind it
   function onkeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       event.stopPropagation();
       if (menu) {
         menu = null;
+      } else if (detail) {
+        detail = null;
       } else {
         onclose();
       }
@@ -222,6 +236,7 @@
       {/if}
       <span class="tools">
         {#if map}
+          {#if detail}<button title="Select this mission in the tree" onclick={() => onpick(detail!.mission.name)}>Show in tree</button>{/if}
           {#if focus}<button title="Zoom back to the missions' provinces" onclick={() => view?.fit()}>Zoom to missions</button>{/if}
           <button title="Show the whole map" onclick={() => view?.fit(true)}>Whole map</button>
         {/if}
@@ -236,7 +251,7 @@
             <div class="row">
               <button class="entry" title={isWide(item) ? 'It can be met in much of the world, so those provinces only show while you hover it here' : null}
                 onmouseenter={() => { hoveredMission = entry; }} onfocus={() => { hoveredMission = entry; }} onblur={() => { hoveredMission = null; }}
-                onclick={() => onpick(entry.mission.name)}>
+                onclick={() => showDetail(entry)}>
                 <span>{missionTitle(entry.mission)}</span>
                 <span class="dim">{toTake(entry, take)}</span>
               </button>
@@ -249,11 +264,16 @@
           {#if offMap.length}
             <div class="off" title="Which provinces these want depends on how the game goes">Not shown on the map</div>
             {#each offMap as { entry } (entry.mission.name)}
-              <button class="entry dim" onmouseenter={() => { hoveredMission = null; }} onclick={() => onpick(entry.mission.name)}>{missionTitle(entry.mission)}</button>
+              <button class="entry dim" onmouseenter={() => { hoveredMission = null; }} onclick={() => showDetail(entry)}>{missionTitle(entry.mission)}</button>
             {/each}
           {/if}
         </div>
         <MapCanvas bind:this={view} {map} {highlight} {focus} pointer={byProvince.has(hovered)} {onhover} {onleave} onpick={onprovince} />
+        {#if detail}
+          <div class="over">
+            <Details mission={detail.mission} onclose={() => { detail = null; }} />
+          </div>
+        {/if}
       </div>
     {:else}
       <div class="loading" class:err={failed}>{#if !failed}<span class="spinner"></span>{/if} {status || 'Loading the map…'}</div>
@@ -265,7 +285,7 @@
   <div class="menu" bind:this={menuEl}>
     <div class="dim">Go to mission</div>
     {#each menu.entries as entry (entry.mission.name)}
-      <button class="entry" onclick={() => onpick(entry.mission.name)}>{missionTitle(entry.mission)}</button>
+      <button class="entry" onclick={() => showDetail(entry)}>{missionTitle(entry.mission)}</button>
     {/each}
   </div>
 {/if}
@@ -282,7 +302,9 @@
   .swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #0008; }
   .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
   .close { padding: 0 8px; font-size: 18px; }
-  .content { flex: 1; display: flex; min-height: 0; }
+  .content { flex: 1; display: flex; min-height: 0; position: relative; }
+  /* the mission's details laid over the right of the map, so the map keeps its size */
+  .over { position: absolute; top: 0; right: 0; bottom: 0; display: flex; z-index: 1; box-shadow: -6px 0 18px #000a; }
   .list { width: 280px; flex-shrink: 0; overflow: auto; padding: 6px; border-right: 1px solid var(--line); }
   .entry { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; padding: 4px 8px; background: none; border-color: transparent; text-align: left; }
   .entry .dim { flex-shrink: 0; font-size: 12px; }
